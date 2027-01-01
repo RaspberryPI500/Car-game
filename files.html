@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Trump vs. the Files</title>
-<meta name="claude:search" content="A 3D one-button arcade game and cartoon parody. Tap, click or press Space to make a caricature of Donald Trump, in a blue suit and very long red tie, hop through gaps between pillars of many sizes above and below: file stacks, pride flags and clinic signs. Floating bombs give a short 2x speed boost. Touching any pillar ends the run, and a file stack also triggers a loud jump scare from a cartoon Jeffrey Epstein holding a folder. The timer counts up one for each gap. Sunset look in plum, coral and manila.">
+<meta name="claude:search" content="A 3D one-button arcade game and cartoon parody. Tap, click or press Space to make a caricature of Donald Trump, in a blue suit and very long red tie, hop through gaps between pillars of many sizes above and below: file stacks, pride flags and clinic signs. Floating bombs give a short 2x speed boost. At 10 the scene turns into stage 2, a tropical island. Touching any pillar ends the run, and a file stack also triggers a loud jump scare from a cartoon Jeffrey Epstein holding a folder. The timer counts up one for each gap. Sunset look in plum and coral, then sand and turquoise.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Nunito:wght@700;800&display=swap">
 <style>
@@ -24,7 +24,7 @@ button{min-height:44px;border:0;border-radius:14px;padding:12px 28px;font-size:2
   box-shadow:0 5px 0 #a8620d;cursor:pointer;pointer-events:auto;touch-action:manipulation}
 button:active{transform:translateY(4px);box-shadow:0 1px 0 #a8620d}
 button:focus-visible{outline:4px solid #fff3dc;outline-offset:3px}
-#hud{position:fixed;top:clamp(10px,3vh,26px);left:0;right:0;text-align:center;pointer-events:none;line-height:1}
+#hud{position:fixed;top:clamp(10px,3vh,26px);left:0;right:0;text-align:center;pointer-events:none;line-height:1;text-shadow:0 2px 3px #24102f}
 #hud output{display:block;font-size:clamp(56px,11vh,92px);text-shadow:0 5px 0 #24102f}
 #mute{position:fixed;right:12px;top:12px;font:800 15px Nunito,sans-serif;padding:8px 14px;background:#2c133b;color:#fff3dc;box-shadow:none}
 #over{justify-content:flex-end}
@@ -33,6 +33,8 @@ button:focus-visible{outline:4px solid #fff3dc;outline-offset:3px}
 dl{margin:0;display:grid;grid-template-columns:1fr 1fr;gap:4px 34px}
 dt{grid-row:1}dd{margin:0;font:400 48px/1 "Bowlby One",Impact,sans-serif;color:#ffc53d}
 @media(max-width:620px){#title{padding-top:68px}}
+#stage,#boost{text-shadow:none}
+#stage{width:fit-content;margin:12px auto 0;padding:12px 20px;border-radius:14px;background:#ffc53d;color:#2c133b;font:400 clamp(20px,5vw,30px)/1.1 "Bowlby One",Impact,sans-serif}
 #boost{display:inline-grid;gap:6px;margin-top:10px;padding:8px 14px 10px;border-radius:12px;background:#2c133b;color:#ffc53d}
 #boost i{width:110px;height:8px;border-radius:4px;background:#5a3a6b;overflow:hidden}#boost b{display:block;height:100%;background:#ffc53d}
 small{font-size:14px;text-shadow:0 1px 3px #24102f}
@@ -40,7 +42,7 @@ small{font-size:14px;text-shadow:0 1px 3px #24102f}
 </head>
 <body>
 <canvas id="c" aria-label="Trump vs. the Files game. Press Space to hop."></canvas>
-<div id="hud" hidden>Timer<output id="timer">0</output><div id="boost" hidden>2x speed<i><b id="left"></b></i></div></div>
+<div id="hud" hidden>Timer<output id="timer">0</output><div id="stage" role="status" hidden>Stage 2: The island</div><div id="boost" hidden>2x speed<i><b id="left"></b></i></div></div>
 <section class="screen" id="title">
   <h1>Trump vs. the Files</h1>
   <div class="low">
@@ -290,9 +292,10 @@ scene.add(key);
 
 const FLOOR = -4.1, std = (color, o) => new THREE.MeshStandardMaterial({ color, roughness: .7, ...o });
 // Ringed sun
+const sunRings = [];
 for (const [r, c] of [[9, 0xffa95e], [7.4, 0xffc274], [5.6, 0xffe0a0]]) {
   const m = new THREE.Mesh(new THREE.CircleGeometry(r, 96), new THREE.MeshBasicMaterial({ color: c, fog: false, toneMapped: false }));
-  m.position.set(5, 1, -62 - r * .1); scene.add(m);
+  m.position.set(5, 1, -62 - r * .1); scene.add(m); sunRings.push(m);
 }
 const stripes = paint(256, 256, g => {
   g.fillStyle = '#b8434f'; g.fillRect(0, 0, 256, 256); g.fillStyle = '#c9525a'; g.fillRect(0, 0, 128, 256);
@@ -302,7 +305,7 @@ const ground = new THREE.Mesh(new THREE.PlaneGeometry(160, 74), std(0xffffff, { 
 ground.rotation.x = -PI / 2; ground.position.set(0, FLOOR, -30); ground.receiveShadow = true; scene.add(ground);
 
 // Distant filing cabinets and clouds wrap round at their own speed
-const scenery = [];
+const scenery = [], cloudMats = [];
 const unit = new THREE.BoxGeometry(1, 1, 1), puff = new THREE.SphereGeometry(1, 28, 20), brass = std(0xffb52e), paperish = std(0xffe9c4);
 for (let i = 0; i < 16; i++) {
   const far = i % 2, z = far ? -34 : -19, w = 2.3 + (i * 7 % 5) * .4, n = 2 + (i * 5 % 4) + far, g = new THREE.Group();
@@ -311,12 +314,79 @@ for (let i = 0; i < 16; i++) {
   part(side, 0, n * .65 + .1, 0, w, n * 1.3 + .2, 2);
   for (let j = 0; j < n; j++) { const y = .75 + j * 1.3; part(front, 0, y, 1, w * .88, 1.12, .12); part(brass, 0, y - .1, 1.1, w * .3, .12, .12); part(paperish, 0, y + .25, 1.07, w * .34, .24, .03); }
   g.rotation.y = (i % 3 - 1) * .18;
-  const span = far ? 64 : 48; g.position.set((i >> 1) / 8 * span - span / 2, FLOOR, z); scene.add(g); scenery.push({ g, span, k: 1 });
+  const span = far ? 64 : 48; g.position.set((i >> 1) / 8 * span - span / 2, FLOOR, z); scene.add(g); scenery.push({ g, span, k: 1, stage: 1 });
 }
 for (let i = 0; i < 7; i++) {
-  const g = new THREE.Group(), m = std(0xffd8c2, { roughness: 1, emissive: 0xa8456a, emissiveIntensity: .35 });
+  const g = new THREE.Group(), m = std(0xffd8c2, { roughness: 1, emissive: 0xa8456a, emissiveIntensity: .35 }); cloudMats.push(m);
   for (let j = 0; j < 5; j++) { const s = new THREE.Mesh(puff, m), r = 1.25 - abs(j - 2) * .32; s.scale.set(r * 1.2, r * .75, r * .8); s.position.x = (j - 2) * 1.15; g.add(s); }
   g.position.set(i * 9 - 31, 4.5 + (i * 3 % 4) * 1.5, -30); scene.add(g); scenery.push({ g, span: 63, k: .5 });
+}
+
+/* ---------- Stage 2: the island. Sky, sand and sea fade in while palms rise and the cabinets sink ---------- */
+const STAGE_2_AT = 10, tint = (a, b) => [new THREE.Color(a), new THREE.Color(b)];
+const isleSky = new THREE.Mesh(new THREE.PlaneGeometry(240, 50), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, fog: false, toneMapped: false, map: paint(4, 512, g => {
+  const k = g.createLinearGradient(0, 0, 0, 512); [[0, '#0b6fc4'], [.35, '#45b4e6'], [.62, '#c8f0ee']].forEach(c => k.addColorStop(...c)); g.fillStyle = k; g.fillRect(0, 0, 4, 512);
+}) }));
+isleSky.position.set(0, .25, -70); scene.add(isleSky);
+const ripples = (bg, ink, rows, amp, wide) => paint(512, 512, g => {
+  g.fillStyle = bg; g.fillRect(0, 0, 512, 512); g.strokeStyle = ink; g.lineWidth = wide;
+  for (let i = 0; i < rows; i++) { const y = (i + .5) * 512 / rows; g.beginPath(); for (let x = -8; x <= 520; x += 8) g.lineTo(x, y + amp * sin(x / 512 * PI * 2 * (1 + i % 3) + i * 2)); g.stroke(); }
+});
+const sandTex = ripples('#f5d793', '#e6bf74', 7, 9, 7), seaTex = ripples('#12a5b8', '#5fd6d6', 9, 7, 5);
+const flat = (map, rx, rz, z0, z1, y, o) => {
+  map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(rx, rz);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(160, z1 - z0), std(0xffffff, { map, transparent: true, ...o })); m.rotation.x = -PI / 2; m.position.set(0, FLOOR + y, (z0 + z1) / 2); m.receiveShadow = true; scene.add(m); return m;
+};
+const sea = flat(seaTex, 20, 6, -67, -17, .03, { roughness: .35 }), sand = flat(sandTex, 20, 3, -18, 7, .06);
+const foam = new THREE.Mesh(new THREE.PlaneGeometry(160, .6, 320, 1), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true }));
+{ const a = foam.geometry.attributes.position; for (let i = 0; i < a.count; i++) a.setY(i, a.getY(i) + .35 * sin(a.getX(i) * .8) + .15 * sin(a.getX(i) * 2.1)); }
+foam.rotation.x = -PI / 2; foam.position.set(0, FLOOR + .09, -18); scene.add(foam);
+
+const bark = std(0x9a6a3c), leaf = [0x2f9e4f, 0x23803f].map(c => std(c, { side: THREE.DoubleSide, roughness: .55 })), shellMat = std(0x5b3a22);
+const frond = new THREE.PlaneGeometry(2.3, .62, 22, 4), trunk = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(0, 0, 0), V(.15, 1.6, 0), V(.55, 3.1, 0), V(1.15, 4.4, 0)]), 60, .15, 16);
+{ const a = frond.attributes.position; for (let i = 0; i < a.count; i++) { const x = a.getX(i) + 1.15, u = x / 2.3, z = a.getY(i) * Math.pow(sin(PI * min(1, u * .93 + .07)), .7) * (i % 2 ? .78 : 1); a.setXYZ(i, x, .55 * u - 1.35 * u * u - abs(z) * .5, z); } frond.computeVertexNormals(); }
+{ const a = trunk.attributes.position, q = trunk.parameters.path; for (let i = 0; i < a.count; i++) { const j = i / 17 | 0, c = q.getPointAt(min(1, j / 60)), k = 1.25 - j / 60 * .5 + (j % 5 ? 0 : .16); a.setXYZ(i, c.x + (a.getX(i) - c.x) * k, c.y + (a.getY(i) - c.y) * k, a.getZ(i) * k); } trunk.computeVertexNormals(); }
+function palm(size, turn) {
+  const g = new THREE.Group(); g.add(new THREE.Mesh(trunk, bark));
+  for (let i = 0; i < 9; i++) { const m = new THREE.Mesh(frond, leaf[i % 2]); m.position.set(1.15, 4.4, 0); m.rotation.set(0, i * 2 * PI / 9 + .2, i % 2 ? .22 : -.05, 'YXZ'); g.add(m); }
+  for (let i = 0; i < 3; i++) { const m = new THREE.Mesh(puff, shellMat); m.scale.setScalar(.17); m.position.set(1.15 + .2 * cos(i * 2.1), 4.2, .2 * sin(i * 2.1)); g.add(m); }
+  for (const m of g.children) m.castShadow = true;
+  g.scale.setScalar(size); g.rotation.y = turn; return g;
+}
+const block = (g, geo, mat, p, sc, ry = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(...p); m.scale.set(...sc); m.rotation.y = ry; m.castShadow = true; g.add(m); return m; };
+const blueStripe = std(0xffffff, { map: paint(256, 64, g => { for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#2f6fc0' : '#fffaf0'; g.fillRect(i * 32, 0, 32, 64); } }) });
+const coral = std(0xff5d5d), cream = std(0xfff3dc), turf = std(0x4db35a), drum = new THREE.CylinderGeometry(1, 1, 1, 48), cone = new THREE.ConeGeometry(1, 1, 10);
+const sail = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape([[0, 0], [1.5, 0], [0, 2.6]].map(q => new THREE.Vector2(...q)))), std(0xffffff, { side: THREE.DoubleSide }));
+const MAKE = {
+  palm: i => palm(1 + (i % 3) * .22, i * 1.9),
+  house() { // domed beach pavilion
+    const g = new THREE.Group(); block(g, unit, cream, [0, .15, 0], [5.4, .3, 4.4]); block(g, unit, blueStripe, [0, 1.5, 0], [3.4, 2.4, 2.8]);
+    block(g, unit, cream, [0, 2.78, 0], [3.8, .22, 3.2]); block(g, puff, brass, [0, 2.85, 0], [1.15, 1.05, 1.15]); block(g, cone, brass, [0, 4.1, 0], [.09, .6, .09]);
+    block(g, unit, bark, [0, 1.05, 1.42], [.8, 1.5, .08]); block(g, drum, bark, [0, 1.8, 1.42], [.4, .08, .4]).rotation.x = PI / 2; g.rotation.y = -.25; return g;
+  },
+  shade() { // parasol and beach chair
+    const g = new THREE.Group(); block(g, drum, cream, [0, 1.1, 0], [.05, 2.2, .05]); const c = block(g, cone, coral, [0, 2.3, 0], [1.35, .6, 1.35]); c.rotation.z = .12;
+    block(g, unit, blueStripe, [1.3, .4, .3], [1.3, .1, .6]); block(g, unit, blueStripe, [2.1, .75, .3], [.1, .9, .6]).rotation.z = -.5; return g;
+  },
+  islet(i) { const g = new THREE.Group(); block(g, puff, sandy, [0, 0, 0], [4.4, .5, 2]); block(g, puff, turf, [-.4, .2, 0], [2.9, 1.5 + i % 3 * .6, 1.5]); const t = palm(.85, i); t.position.set(2, .3, .5); g.add(t); return g; },
+  boat() { const g = new THREE.Group(); block(g, puff, coral, [0, .25, 0], [1.9, .45, .6]); block(g, drum, bark, [0, 1.8, 0], [.05, 3.2, .05]); const a = sail.clone(), b = sail.clone(); a.position.set(.1, .8, 0); b.position.set(-.1, .8, 0); b.scale.set(-.65, .8, 1); g.add(a, b); return g; },
+};
+const sandy = std(0xf3d08a);
+[['palm', 0, -9], ['shade', 4, -8], ['palm', 9, -12], ['palm', 12, -9.5], ['house', 19, -14], ['palm', 24.5, -11], ['shade', 30, -9], ['palm', 34, -12], ['palm', 41, -9], ['palm', 44, -12],
+ ['islet', 0, -40], ['boat', 11, -29], ['islet', 22, -36], ['boat', 34, -33], ['islet', 45, -42], ['boat', 57, -28]].forEach(([what, x, z], i) => {
+  const g = MAKE[what](i), span = z < -20 ? 72 : 48; g.position.set(x - span / 2, FLOOR, z); scene.add(g); scenery.push({ g, span, k: 1, stage: 2 });
+});
+
+const TINTS = [[scene.fog.color, ...tint(0xf08a6a, 0xa9e4ea)], [sky.color, ...tint(0xffe2c8, 0xe6f7ff)], [sky.groundColor, ...tint(0x6b2f5c, 0xc9a468)],
+  ...sunRings.map((m, i) => [m.material.color, ...tint([0xffa95e, 0xffc274, 0xffe0a0][i], [0xffefb0, 0xfff6cf, 0xffffff][i])]),
+  ...cloudMats.flatMap(m => [[m.color, ...tint(0xffd8c2, 0xffffff)], [m.emissive, ...tint(0xa8456a, 0x8fb3c4)]])];
+let shownIsle = -1;
+function paintStage(k) { // k: 0 is the file room, 1 is the island
+  if (k === shownIsle) return; shownIsle = k;
+  for (const [c, a, b] of TINTS) c.lerpColors(a, b, k);
+  for (const m of [isleSky, sea, sand, foam]) { m.visible = k > 0; m.material.opacity = k; }
+  const up = k * k * (3 - 2 * k);
+  for (const o of scenery) if (o.stage) { const shown = o.stage === 2 ? up : 1 - up; o.g.visible = shown > .001; o.g.position.y = FLOOR - (1 - shown) * 9; }
 }
 
 /* ---------- Pillars: file stacks, pride flags or clinic signs, in many sizes ---------- */
@@ -468,7 +538,7 @@ function shriek() { // clashing detuned saws and a noise burst, squashed by a li
 /* ---------- Rules ---------- */
 const G = -25, HOP = 8.4, TOP = 4.9;
 const BOOST = 3.2, FALL = .45, BLAST_Z = -7;
-const S = { boost: 0, rush: 0, fall: -1, blastT: -1, pickX: 0, pickY: 0, pickOn: false, nextBomb: 3, bag: [], mode: 'title', x: 0, y: 0, vy: 0, tilt: 0, timer: 0, best: +store.get('files-best') || 0, hit: 1, shake: 0, zoom: 0, yaw: .35, t: 0, deadFor: 0, overFor: 0, files: false, scared: false };
+const S = { stage: 1, isle: 0, banner: 0, boost: 0, rush: 0, fall: -1, blastT: -1, pickX: 0, pickY: 0, pickOn: false, nextBomb: 3, bag: [], mode: 'title', x: 0, y: 0, vy: 0, tilt: 0, timer: 0, best: +store.get('files-best') || 0, hit: 1, shake: 0, zoom: 0, yaw: .35, t: 0, deadFor: 0, overFor: 0, files: false, scared: false };
 let viewW = 10, playX = -2;
 const speed = () => (3.9 + min(S.timer, 40) * .045) * (1 + S.rush);
 const gapFor = n => 3.75 - min(n, 30) * .014;
@@ -485,6 +555,9 @@ function place(p, x, prev) {
   }
   made++;
   Object.assign(p, { x, y, gap, toY: y, toGap: gap, passed: false }); p.g.visible = true; return y;
+}
+function nextStage() {
+  S.stage = 2; S.banner = 2.6; [523, 659, 784, 1047].forEach((f, i) => tone('triangle', f, f, .22, .2, .12 + i * .11));
 }
 function grabBomb() {
   S.pickOn = false; S.fall = 0; falling.x = S.pickX; falling.y = S.pickY;
@@ -506,7 +579,7 @@ function show(mode) {
 }
 function begin() {
   Object.assign(S, { y: .4, vy: 0, tilt: 0, timer: 0, deadFor: 0, x: playX }); made = 0; $('timer').value = 0;
-  Object.assign(S, { boost: 0, rush: 0, fall: -1, blastT: -1, pickOn: false, nextBomb: 3, bag: [] });
+  Object.assign(S, { stage: 1, isle: 0, banner: 0, boost: 0, rush: 0, fall: -1, blastT: -1, pickOn: false, nextBomb: 3, bag: [] });
   let y = 0; poles.forEach((p, i) => y = place(p, playX + 7.5 + i * SPACING, y));
   document.activeElement?.blur(); show('play'); hop();
 }
@@ -542,7 +615,7 @@ function step(dt) {
     S.tilt = lerp(S.tilt, clamp(S.vy * .045, -.5, .3), 1 - Math.exp(-9 * dt));
     for (const p of poles) {
       p.x -= v; const ease = 1 - Math.exp(-9 * dt); p.y = lerp(p.y, p.toY, ease); p.gap = lerp(p.gap, p.toGap, ease);
-      if (!p.passed && p.x + CAP_R * p.w < S.x - .54) { p.passed = true; $('timer').value = ++S.timer; tone('triangle', 660, 660, .12, .22); tone('triangle', 990, 990, .2, .22, .08); }
+      if (!p.passed && p.x + CAP_R * p.w < S.x - .54) { p.passed = true; $('timer').value = ++S.timer; if (S.timer === STAGE_2_AT) nextStage(); tone('triangle', 660, 660, .12, .22); tone('triangle', 990, 990, .2, .22, .08); }
       if (p.x < -viewW / 2 - 2) { const last = poles.reduce((a, b) => b.x > a.x ? b : a); place(p, last.x + SPACING, last.y); }
       if (touches(p)) return p.kind === 'files' ? die('The files got released!', true) : die(p.kind === 'pride' ? 'Hit the pride flags!' : 'Hit the clinic sign!');
     }
@@ -556,7 +629,7 @@ function step(dt) {
   } else if (S.mode === 'title') scroll(.8 * dt);
 }
 function scroll(d) {
-  stripes.offset.x = (stripes.offset.x + d / 4) % 1;
+  stripes.offset.x = (stripes.offset.x + d / 4) % 1; for (const t of [sandTex, seaTex]) t.offset.x = (t.offset.x + d / 8) % 1;
   if (S.blastT >= 0) S.blastX -= d * .45;
   for (const s of scenery) { s.g.position.x -= d * s.k; if (s.g.position.x < -s.span / 2) s.g.position.x += s.span; }
 }
@@ -589,6 +662,8 @@ function pose(dt) {
   const blink = S.t % 3.4 < .13;
   B.eyes.forEach((e, i) => { e.lid.rotation.x = blink ? 1.1 : gone ? -.9 : -.28; e.look.rotation.set(gone ? .5 - i : -.05, gone ? .5 - i : .05, 0); });
   for (const p of poles) { p.g.position.x = p.x; p.lo.position.y = p.y - p.gap / 2; p.hi.position.y = p.y + p.gap / 2; p.g.visible = !title && abs(p.x) < viewW / 2 + 3; }
+  S.isle = S.stage === 1 ? 0 : calm ? 1 : min(1, S.isle + dt / 1.6); paintStage(S.isle);
+  S.banner = max(0, S.banner - dt); $('stage').hidden = !(S.mode === 'play' && S.banner > 0);
   pickup.g.visible = S.pickOn && !title;
   if (pickup.g.visible) { pickup.g.position.set(S.pickX, S.pickY + (calm ? 0 : sin(S.t * 3.2) * .12), 0); pickup.shape.rotation.set(0, S.t * 1.6, .35); halo.scale.setScalar(1 + (calm ? 0 : sin(S.t * 6) * .07)); }
   falling.g.visible = S.fall >= 0;

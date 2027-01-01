@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Trump vs. the Files</title>
-<meta name="claude:search" content="A 3D one-button arcade game and cartoon parody. Tap, click or press Space to make a caricature of Donald Trump, in a blue suit and very long red tie, hop through gaps between tall stacks of file folders above and below. Touching a stack releases the files, triggers a loud jump scare from a cartoon Jeffrey Epstein holding a folder and ends the run, and the timer counts up one for each gap. Sunset look in plum, coral and manila.">
+<meta name="claude:search" content="A 3D one-button arcade game and cartoon parody. Tap, click or press Space to make a caricature of Donald Trump, in a blue suit and very long red tie, hop through gaps between pillars of many sizes above and below: file stacks, pride flags and clinic signs. Floating bombs give a short 2x speed boost. Touching any pillar ends the run, and a file stack also triggers a loud jump scare from a cartoon Jeffrey Epstein holding a folder. The timer counts up one for each gap. Sunset look in plum, coral and manila.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Nunito:wght@700;800&display=swap">
 <style>
@@ -33,16 +33,18 @@ button:focus-visible{outline:4px solid #fff3dc;outline-offset:3px}
 dl{margin:0;display:grid;grid-template-columns:1fr 1fr;gap:4px 34px}
 dt{grid-row:1}dd{margin:0;font:400 48px/1 "Bowlby One",Impact,sans-serif;color:#ffc53d}
 @media(max-width:620px){#title{padding-top:68px}}
+#boost{display:inline-grid;gap:6px;margin-top:10px;padding:8px 14px 10px;border-radius:12px;background:#2c133b;color:#ffc53d}
+#boost i{width:110px;height:8px;border-radius:4px;background:#5a3a6b;overflow:hidden}#boost b{display:block;height:100%;background:#ffc53d}
 small{font-size:14px;text-shadow:0 1px 3px #24102f}
 </style>
 </head>
 <body>
 <canvas id="c" aria-label="Trump vs. the Files game. Press Space to hop."></canvas>
-<div id="hud" hidden>Timer<output id="timer">0</output></div>
+<div id="hud" hidden>Timer<output id="timer">0</output><div id="boost" hidden>2x speed<i><b id="left"></b></i></div></div>
 <section class="screen" id="title">
   <h1>Trump vs. the Files</h1>
   <div class="low">
-    <p id="hint">Tap, click or press Space to hop. Don’t touch the files. Drag to spin him.</p>
+    <p id="hint">Tap, click or press Space to hop. Don’t touch the pillars. Grab a bomb for 2x speed.</p>
     <small>Warning: loud jump scare when you hit the files.</small>
     <small>Cartoon parody. Not affiliated with or endorsed by anyone shown.</small>
     <button id="start" disabled>Loading</button>
@@ -317,7 +319,7 @@ for (let i = 0; i < 7; i++) {
   g.position.set(i * 9 - 31, 4.5 + (i * 3 % 4) * 1.5, -30); scene.add(g); scenery.push({ g, span: 63, k: .5 });
 }
 
-/* ---------- Poles: stacks of file folders, each finished with a records box ---------- */
+/* ---------- Pillars: file stacks, pride flags or clinic signs, in many sizes ---------- */
 const POLE_R = .55, CAP_R = .72, SPACING = 6.2, COUNT = 7;
 const label = new THREE.MeshStandardMaterial({ map: words('FILES', 384, 128, '#fff8e6', '#b3142a'), roughness: .8 });
 const folderGeo = new THREE.BoxGeometry(.96, .035, .96), paperGeo = new THREE.BoxGeometry(.9, .11, .9), tabGeo = new THREE.BoxGeometry(.26, .05, .03);
@@ -325,7 +327,7 @@ const boxGeo = new THREE.BoxGeometry(CAP_R * 2, .4, 1.3), lidGeo = new THREE.Box
 const folderMat = std(0xffffff), paperMat = std(0xfff6e4, { roughness: .9 }), boxMat = std(0xd9a566), lidMat = std(0xb97f45);
 const MANILA = [0xf2c879, 0xe8b65f, 0xf7d794, 0xe39a4f, 0x6fa8c9].map(c => new THREE.Color(c));
 const LAYERS = 72, PITCH = .18, dummy = new THREE.Object3D();
-function stack() {
+function fileStack() {
   const g = new THREE.Group();
   const sets = [[folderGeo, folderMat, LAYERS * 2], [paperGeo, paperMat, LAYERS], [tabGeo, folderMat, LAYERS]].map(([a, b, n]) => {
     const m = new THREE.InstancedMesh(a, b, n); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; g.add(m); return m;
@@ -341,12 +343,75 @@ function stack() {
   for (const m of [box, lid]) m.castShadow = m.receiveShadow = true;
   g.add(box, lid, tag); g.userData.tag = tag; return g;
 }
-const poles = Array.from({ length: COUNT }, () => {
-  const g = new THREE.Group(), lo = stack(), hi = stack();
-  hi.rotation.z = PI; hi.userData.tag.rotation.z = PI; // keep the label the right way up
-  g.add(lo, hi); scene.add(g); g.visible = false;
-  return { g, lo, hi, x: 0, y: 0, gap: 0, passed: false };
+// Flags and signs hang on a post. In the top pillar, which is turned over, each panel is turned back upright
+const flagTex = paint(256, 192, g => ['#e40303', '#ff8c00', '#ffed00', '#008026', '#24408e', '#732982'].forEach((c, i) => { g.fillStyle = c; g.fillRect(0, i * 32, 256, 33); }));
+const signTex = paint(384, 384, g => {
+  g.fillStyle = '#ffffff'; g.fillRect(0, 0, 384, 384); g.fillStyle = '#0b7f8c'; g.fillRect(0, 0, 384, 128); g.fillRect(0, 352, 384, 32);
+  g.fillStyle = '#ffffff'; g.fillRect(174, 20, 36, 88); g.fillRect(148, 46, 88, 36);
+  g.fillStyle = '#0b4f5c'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 84px "Arial Black", Arial, sans-serif';
+  g.fillText('ABORTION', 192, 190, 352); g.fillText('CLINIC', 192, 290, 330);
 });
+const clothGeo = new THREE.PlaneGeometry(1.06, .74, 40, 12);
+{ const a = clothGeo.attributes.position; for (let i = 0; i < a.count; i++) { const x = a.getX(i) + .53; a.setZ(i, .06 * x * sin(x * 9 + a.getY(i) * 1.5)); } clothGeo.computeVertexNormals(); }
+const signGeo = new THREE.BoxGeometry(1.08, 1.08, .16), rodGeo = new THREE.CylinderGeometry(.025, .025, .84, 14), knobGeo = new THREE.SphereGeometry(.05, 16, 12);
+const signSide = std(0x0b7f8c), signFace = std(0xffffff, { map: signTex, emissive: 0xffffff, emissiveMap: signTex, emissiveIntensity: .25 });
+const postGeo = new THREE.BoxGeometry(.8, 13, .7), plateGeo = new THREE.BoxGeometry(CAP_R * 2, .4, 1.3);
+const whiteMat = std(0xfff6ea), sunny = std(0xffcf4a), clothMat = std(0xffffff, { map: flagTex, side: THREE.DoubleSide }), goldMat = std(0xffb52e, { metalness: .8, roughness: .28 });
+function signPost(kind, flip) {
+  const g = new THREE.Group(), pride = kind === 'pride', pitch = pride ? .9 : 1.18, n = Math.ceil(13 / pitch);
+  const post = new THREE.Mesh(postGeo, whiteMat), plate = new THREE.Mesh(plateGeo, pride ? sunny : signSide);
+  post.position.y = -6.6; plate.position.y = -.2; g.add(post, plate);
+  const parts = pride ? [[clothGeo, clothMat, .01, 0], [rodGeo, goldMat, -.52, 0], [knobGeo, goldMat, -.52, .43]] : [[signGeo, [signSide, signSide, signSide, signSide, signFace, signFace], 0, 0]];
+  for (const [geo, mat, dx, dy] of parts) {
+    const m = new THREE.InstancedMesh(geo, mat, n), f = flip ? -1 : 1; m.frustumCulled = false; g.add(m);
+    for (let i = 0; i < n; i++) { dummy.position.set(dx * f, -.42 - pitch * (i + .5) + dy * f, pride ? .44 : .4); dummy.rotation.set(0, 0, flip ? PI : 0); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); }
+  }
+  for (const m of g.children) m.castShadow = m.receiveShadow = true;
+  return g;
+}
+const KINDS = ['files', 'pride', 'clinic'];
+const poles = Array.from({ length: COUNT }, () => {
+  const g = new THREE.Group(), half = flip => {
+    const h = new THREE.Group(), skins = [fileStack(), signPost('pride', flip), signPost('clinic', flip)];
+    if (flip) { h.rotation.z = PI; skins[0].userData.tag.rotation.z = PI; } // keep the label the right way up
+    h.add(...skins); g.add(h); return h;
+  };
+  const lo = half(false), hi = half(true); scene.add(g); g.visible = false;
+  return { g, lo, hi, x: 0, y: 0, gap: 0, w: 1, kind: 'files', passed: false };
+});
+function dress(p, kind, w) { // size scales the picture and the contact shape together
+  p.kind = kind; p.w = w;
+  for (const h of [p.lo, p.hi]) { h.scale.setScalar(w); h.children.forEach((c, i) => c.visible = KINDS[i] === kind); }
+}
+
+/* ---------- Bomb: pickup, drop and blast ---------- */
+function buildBomb() {
+  const g = new THREE.Group(), shape = new THREE.Group(), olive = std(0x5d6b3a, { roughness: .45 }), red = std(0xe0162b);
+  const prof = new THREE.SplineCurve([[.001, -.5], [.13, -.42], [.21, -.22], [.22, 0], [.17, .22], [.09, .4], [.07, .5]].map(q => new THREE.Vector2(...q))).getPoints(48);
+  const put = (geo, mat, y = 0, ry = 0) => { const m = new THREE.Mesh(geo, mat); m.position.y = y; m.rotation.y = ry; m.castShadow = true; shape.add(m); return m; };
+  put(new THREE.LatheGeometry(prof, 64), olive); put(new THREE.SphereGeometry(.1, 32, 20), red, -.44);
+  put(new THREE.CylinderGeometry(.226, .224, .06, 64, 1, true), goldMat, -.06);
+  for (let i = 0; i < 2; i++) put(new THREE.BoxGeometry(.5, .2, .025), olive, .45, PI / 4 + i * PI / 2);
+  put(new THREE.TorusGeometry(.25, .02, 12, 48), olive, .5).rotation.x = PI / 2;
+  g.add(shape); scene.add(g); g.visible = false; return { g, shape };
+}
+const pickup = buildBomb(), falling = buildBomb();
+const halo = new THREE.Mesh(new THREE.TorusGeometry(.62, .035, 14, 72), new THREE.MeshBasicMaterial({ color: 0xffdf5a, fog: false }));
+const badge = new THREE.Sprite(new THREE.SpriteMaterial({ fog: false, map: paint(128, 128, g => {
+  g.fillStyle = '#2c133b'; g.beginPath(); g.arc(64, 64, 62, 0, 7); g.fill(); g.fillStyle = '#ffc53d'; g.beginPath(); g.arc(64, 64, 54, 0, 7); g.fill();
+  g.fillStyle = '#2c133b'; g.font = '900 62px "Arial Black", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('2x', 64, 68, 92);
+}) }));
+badge.scale.setScalar(.46); badge.position.set(.45, .48, .3); pickup.g.add(halo, badge);
+const blast = new THREE.Group(), blastGlow = new THREE.PointLight(0xff9a3a, 0, 30, 1.2); scene.add(blast, blastGlow); blast.visible = false;
+const puffs = Array.from({ length: 30 }, (_, i) => {
+  const m = new THREE.Mesh(puff, new THREE.MeshStandardMaterial({ roughness: 1 })), a = i * 2.4, cap = i < 16, base = i >= 24;
+  m.userData = { a, cap, base, r: cap ? .5 + (i % 4) * .38 : base ? 2.4 : .25, y: cap ? 4.2 + (i % 3) * .5 : base ? .3 : .6 + (i - 16) * .45, s: cap ? 1.15 : base ? .75 : .7 };
+  m.castShadow = true; blast.add(m); return m;
+});
+const shock = new THREE.Mesh(new THREE.TorusGeometry(1, .07, 12, 90), new THREE.MeshBasicMaterial({ color: 0xffe9a8, transparent: true, fog: false })); shock.rotation.x = PI / 2; blast.add(shock);
+const HOT = [0xfff0a0, 0xff9a2e, 0xe0432a, 0x5a2a4a].map(c => new THREE.Color(c));
+const streaks = new THREE.InstancedMesh(new THREE.BoxGeometry(1, .03, .03), new THREE.MeshBasicMaterial({ color: 0xfff3dc, transparent: true, opacity: 0, fog: false }), 26);
+streaks.frustumCulled = false; streaks.visible = false; scene.add(streaks);
 
 /* ---------- Hero ---------- */
 const B = buildHero(), SCALE = .72;
@@ -402,16 +467,37 @@ function shriek() { // clashing detuned saws and a noise burst, squashed by a li
 
 /* ---------- Rules ---------- */
 const G = -25, HOP = 8.4, TOP = 4.9;
-const S = { mode: 'title', x: 0, y: 0, vy: 0, tilt: 0, timer: 0, best: +store.get('files-best') || 0, hit: 1, shake: 0, zoom: 0, yaw: .35, t: 0, deadFor: 0, overFor: 0, files: false, scared: false };
+const BOOST = 3.2, FALL = .45, BLAST_Z = -7;
+const S = { boost: 0, rush: 0, fall: -1, blastT: -1, pickX: 0, pickY: 0, pickOn: false, nextBomb: 3, bag: [], mode: 'title', x: 0, y: 0, vy: 0, tilt: 0, timer: 0, best: +store.get('files-best') || 0, hit: 1, shake: 0, zoom: 0, yaw: .35, t: 0, deadFor: 0, overFor: 0, files: false, scared: false };
 let viewW = 10, playX = -2;
-const speed = () => 3.9 + min(S.timer, 40) * .045;
+const speed = () => (3.9 + min(S.timer, 40) * .045) * (1 + S.rush);
 const gapFor = n => 3.75 - min(n, 30) * .014;
 let made = 0;
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
 function place(p, x, prev) {
-  const gap = gapFor(made++), lo = FLOOR + 1 + gap / 2, hi = TOP - .8 - gap / 2;
+  if (!S.bag.length) S.bag = shuffle(['files', 'files', 'pride', 'clinic']);
+  const kind = S.bag.pop(), w = kind === 'files' ? .65 + random() * .8 : .95 + random() * .5; // signs stay big enough to read
+  dress(p, kind, w);
+  const gap = gapFor(made) + max(0, w - 1) * 1.1 + random() * .35, lo = FLOOR + 1.15 + gap / 2, hi = TOP - .6 - gap / 2;
   const y = clamp((prev ?? 0) + (random() * 2 - 1) * 2.7, lo, hi);
-  Object.assign(p, { x, y, gap, passed: false }); p.g.visible = true;
-  p.lo.position.y = y - gap / 2; p.hi.position.y = y + gap / 2; p.g.position.x = x; return y;
+  if (made >= S.nextBomb && !S.pickOn) { // now and then a bomb floats halfway between two pillars
+    S.pickOn = true; S.pickX = x - SPACING / 2; S.pickY = ((prev ?? 0) + y) / 2; S.nextBomb = made + 8 + (random() * 4 | 0);
+  }
+  made++;
+  Object.assign(p, { x, y, gap, toY: y, toGap: gap, passed: false }); p.g.visible = true; return y;
+}
+function grabBomb() {
+  S.pickOn = false; S.fall = 0; falling.x = S.pickX; falling.y = S.pickY;
+  tone('triangle', 520, 1040, .12, .25); tone('sine', 1700, 420, FALL + .05, .12, .04);
+}
+function explode() { // the blast flings him forward and shoves the pillars ahead further apart
+  S.fall = -1; S.blastT = 0; S.blastX = falling.x; S.boost = BOOST; if (!calm) S.shake = 1;
+  const reach = S.x + speed() * 2 * (BOOST + .8);
+  for (const p of poles) if (!p.passed && p.x < reach) {
+    p.toGap = p.gap + 1.5; if (p.x > S.x + 3.5) p.toY = lerp(p.y, .3, .75);
+    p.toY = max(p.toY, FLOOR + .5 + p.toGap / 2);
+  }
+  tone('sine', 110, 28, .9, .7); tone('sawtooth', 160, 30, .5, .3); tone('square', 70, 24, .7, .2, .03);
 }
 function show(mode) {
   S.mode = mode;
@@ -420,6 +506,7 @@ function show(mode) {
 }
 function begin() {
   Object.assign(S, { y: .4, vy: 0, tilt: 0, timer: 0, deadFor: 0, x: playX }); made = 0; $('timer').value = 0;
+  Object.assign(S, { boost: 0, rush: 0, fall: -1, blastT: -1, pickOn: false, nextBomb: 3, bag: [] });
   let y = 0; poles.forEach((p, i) => y = place(p, playX + 7.5 + i * SPACING, y));
   document.activeElement?.blur(); show('play'); hop();
 }
@@ -437,26 +524,31 @@ function touches(p) {
   const c = cos(S.tilt), s = sin(S.tilt);
   return HITS.some(([hx, hy, r]) => {
     const x = S.x + hx * c - hy * s, y = S.y + hx * s + hy * c;
-    // shaft and wider cap of both poles, as circle against rectangle
-    return [[POLE_R, -20, p.y - p.gap / 2], [CAP_R, p.y - p.gap / 2 - .4, p.y - p.gap / 2],
-            [POLE_R, p.y + p.gap / 2, 20], [CAP_R, p.y + p.gap / 2, p.y + p.gap / 2 + .4]]
+    // shaft and wider cap of both pillars, as circle against rectangle
+    const body = POLE_R * p.w, cap = CAP_R * p.w, h = .4 * p.w, a = p.y - p.gap / 2, b = p.y + p.gap / 2;
+    return [[body, -20, a], [cap, a - h, a], [body, b, 20], [cap, b, b + h]]
       .some(([w, y0, y1]) => Math.hypot(x - clamp(x, p.x - w, p.x + w), y - clamp(y, y0, y1)) < r);
   });
 }
 function step(dt) {
+  if (S.fall >= 0 && (S.fall += dt) >= FALL) { if (S.mode === 'play') explode(); else S.fall = -1; }
+  if (S.blastT >= 0 && (S.blastT += dt) > 2) S.blastT = -1;
   if (S.mode === 'play') {
+    S.boost = max(0, S.boost - dt); S.rush = clamp(S.rush + (S.boost > 0 ? 4 : -2) * dt, 0, 1); // up to exactly 2x and back
     const v = speed() * dt; scroll(v);
+    if (S.pickOn) { S.pickX -= v; if (Math.hypot(S.pickX - S.x, S.pickY - S.y) < 1.15) grabBomb(); else if (S.pickX < -viewW / 2 - 2) S.pickOn = false; }
     S.vy += G * dt; S.y += S.vy * dt;
     if (S.y > TOP - .6) { S.y = TOP - .6; S.vy = min(S.vy, 0); }
     S.tilt = lerp(S.tilt, clamp(S.vy * .045, -.5, .3), 1 - Math.exp(-9 * dt));
     for (const p of poles) {
-      p.x -= v;
-      if (!p.passed && p.x + CAP_R < S.x - .54) { p.passed = true; $('timer').value = ++S.timer; tone('triangle', 660, 660, .12, .22); tone('triangle', 990, 990, .2, .22, .08); }
+      p.x -= v; const ease = 1 - Math.exp(-9 * dt); p.y = lerp(p.y, p.toY, ease); p.gap = lerp(p.gap, p.toGap, ease);
+      if (!p.passed && p.x + CAP_R * p.w < S.x - .54) { p.passed = true; $('timer').value = ++S.timer; tone('triangle', 660, 660, .12, .22); tone('triangle', 990, 990, .2, .22, .08); }
       if (p.x < -viewW / 2 - 2) { const last = poles.reduce((a, b) => b.x > a.x ? b : a); place(p, last.x + SPACING, last.y); }
-      if (touches(p)) return die('The files got released!', true);
+      if (touches(p)) return p.kind === 'files' ? die('The files got released!', true) : die(p.kind === 'pride' ? 'Hit the pride flags!' : 'Hit the clinic sign!');
     }
     if (S.y < FLOOR + .9) { S.y = FLOOR + .9; die('Hit the floor!'); }
   } else if (S.mode === 'dead') {
+    S.boost = S.rush = 0;
     S.deadFor += dt; S.vy += G * dt; S.y = max(S.y + S.vy * dt, FLOOR + .6);
     if (S.y > FLOOR + .6) S.tilt -= 5 * dt;
     if (S.files && !calm && !S.scared && S.deadFor >= SCARE_AT) { S.scared = true; shriek(); }
@@ -465,6 +557,7 @@ function step(dt) {
 }
 function scroll(d) {
   stripes.offset.x = (stripes.offset.x + d / 4) % 1;
+  if (S.blastT >= 0) S.blastX -= d * .45;
   for (const s of scenery) { s.g.position.x -= d * s.k; if (s.g.position.x < -s.span / 2) s.g.position.x += s.span; }
 }
 
@@ -474,7 +567,7 @@ function resize() {
   renderer.setPixelRatio(min(devicePixelRatio || 1, 2)); renderer.setSize(w, h, false);
   camera.aspect = w / h; camera.updateProjectionMatrix();
   viewW = 10 * w / h; const nx = -min(viewW * .24, 4.2); 
-  if (S.mode !== 'title') { const d = nx - playX; S.x += d; poles.forEach(p => p.x += d); }
+  if (S.mode !== 'title') { const d = nx - playX; S.x += d; poles.forEach(p => p.x += d); S.pickX += d; }
   playX = nx;
 }
 addEventListener('resize', resize); resize();
@@ -495,7 +588,29 @@ function pose(dt) {
   B.mouth.scale.y = gone ? 2 : 1 + .8 * (1 - up);
   const blink = S.t % 3.4 < .13;
   B.eyes.forEach((e, i) => { e.lid.rotation.x = blink ? 1.1 : gone ? -.9 : -.28; e.look.rotation.set(gone ? .5 - i : -.05, gone ? .5 - i : .05, 0); });
-  for (const p of poles) { p.g.position.x = p.x; p.g.visible = !title && abs(p.x) < viewW; }
+  for (const p of poles) { p.g.position.x = p.x; p.lo.position.y = p.y - p.gap / 2; p.hi.position.y = p.y + p.gap / 2; p.g.visible = !title && abs(p.x) < viewW / 2 + 3; }
+  pickup.g.visible = S.pickOn && !title;
+  if (pickup.g.visible) { pickup.g.position.set(S.pickX, S.pickY + (calm ? 0 : sin(S.t * 3.2) * .12), 0); pickup.shape.rotation.set(0, S.t * 1.6, .35); halo.scale.setScalar(1 + (calm ? 0 : sin(S.t * 6) * .07)); }
+  falling.g.visible = S.fall >= 0;
+  if (S.fall >= 0) { // tumbles nose down, away from the camera and onto the floor behind the pillars
+    const f = min(1, S.fall / FALL); falling.g.position.set(falling.x, lerp(falling.y, FLOOR, f * f), lerp(0, BLAST_Z, f)); falling.shape.rotation.set(0, S.t * 9, .9 * (1 - f)); falling.g.scale.setScalar(1 + f * .5);
+  }
+  const bt = S.blastT; blast.visible = bt >= 0 && !title; blastGlow.intensity = blast.visible ? 160 * Math.exp(-bt * 3.5) : 0;
+  if (blast.visible) {
+    blast.position.set(S.blastX, FLOOR, BLAST_Z); blastGlow.position.set(S.blastX, FLOOR + 3, BLAST_Z + 3);
+    const e = 1 - Math.exp(-bt * 5), fade = clamp((2 - bt) / .7, 0, 1), heat = min(2.99, bt * 2.2);
+    for (const m of puffs) {
+      const u = m.userData, r = u.r * e * (u.cap ? 1 + bt * .25 : 1); m.position.set(cos(u.a) * r, u.y * e + (u.cap ? bt * .5 : 0), sin(u.a) * r * .7);
+      m.scale.setScalar(max(.001, u.s * e * fade)); m.rotation.y = bt + u.a;
+      const k = min(2.99, heat * (u.cap ? 1 : .8) + (u.a % 1) * .35); m.material.color.copy(HOT[k | 0]).lerp(HOT[(k | 0) + 1], k % 1);
+      if (u.base) m.material.color.set(0xffe3b8); // pale dust rolling out along the floor
+      m.material.emissive.copy(m.material.color); m.material.emissiveIntensity = .9 * Math.exp(-bt * 1.8);
+    }
+    shock.scale.setScalar(.3 + bt * 9); shock.position.y = .15; shock.material.opacity = max(0, 1 - bt * 1.3);
+  }
+  streaks.visible = S.rush > .02 && !calm && !title; streaks.material.opacity = S.rush * .6;
+  if (streaks.visible) { for (let i = 0; i < 26; i++) { const w = viewW + 6; dummy.position.set(w / 2 - (S.t * (17 + i % 5 * 4) + i * 7.3) % w, (i * 2.63) % 8.6 - 3.8, -1.5 - i % 4); dummy.rotation.set(0, 0, 0); dummy.scale.set(1.2 + i % 3 * .8, 1, 1); dummy.updateMatrix(); streaks.setMatrixAt(i, dummy.matrix); } dummy.scale.setScalar(1); streaks.instanceMatrix.needsUpdate = true; }
+  $('boost').hidden = !(S.mode === 'play' && S.boost > 0); $('left').style.width = S.boost / BOOST * 100 + '%';
   for (const r of rings) if (r.visible) { const t = r.userData.t += dt * 2.4; r.scale.set(.3 + t * .7, .12 + t * .2, .3); r.material.opacity = 1 - t; r.visible = t < 1; }
   const rise = gone && S.files ? clamp((calm ? S.deadFor + S.overFor - .35 : S.overFor) * 2.2, 0, 1) : 0;
   S.overFor = S.mode === 'over' ? S.overFor + dt : 0;
@@ -523,7 +638,7 @@ function pose(dt) {
   S.shake = max(0, S.shake - dt * 2.6); const k = S.shake * S.shake * .25;
   const near = camera.aspect < .8 ? 8.4 : 7.5;
   camera.position.set(sin(S.t * 71) * k, lerp(.25, .1, S.zoom) + cos(S.t * 83) * k, lerp(18.7, near, S.zoom));
-  camera.lookAt(camera.position.x, lerp(.25, -.17, S.zoom), 0);
+  camera.lookAt(camera.position.x, lerp(.25, camera.aspect < .8 ? -.42 : -.17, S.zoom), 0);
 }
 let acc = 0, before = performance.now();
 function frame(now) {
@@ -556,7 +671,8 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && S.m
 $('start').onclick = $('again').onclick = begin;
 $('mute').onclick = e => { muted = !muted; e.currentTarget.textContent = muted ? 'Sound off' : 'Sound on'; e.currentTarget.setAttribute('aria-pressed', muted); e.currentTarget.blur(); };
 
-window.game = { S, poles, B, guest, step, hop }; // handy for testing in the console
+renderer.compile(scene, camera); // get hidden parts ready so that nothing stutters mid-run
+window.game = { S, poles, B, guest, step, hop, dress, speed, viewW: () => viewW }; // handy for testing in the console
 window.game.ready = performance.now();
 $('start').disabled = false; $('start').textContent = 'Start hopping';
 requestAnimationFrame(frame);

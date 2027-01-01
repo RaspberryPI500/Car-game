@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Trump vs. the Files</title>
-<meta name="claude:search" content="A 3D one-button arcade game and cartoon parody. Tap, click or press Space to make a caricature of Donald Trump, in a blue suit and very long red tie, hop through gaps between tall stacks of file folders above and below. Touching a stack releases the files, brings up a cartoon Jeffrey Epstein holding a folder and ends the run, and the timer counts up one for each gap. Sunset look in plum, coral and manila.">
+<meta name="claude:search" content="A 3D one-button arcade game and cartoon parody. Tap, click or press Space to make a caricature of Donald Trump, in a blue suit and very long red tie, hop through gaps between tall stacks of file folders above and below. Touching a stack releases the files, triggers a loud jump scare from a cartoon Jeffrey Epstein holding a folder and ends the run, and the timer counts up one for each gap. Sunset look in plum, coral and manila.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Nunito:wght@700;800&display=swap">
 <style>
@@ -43,6 +43,7 @@ small{font-size:14px;text-shadow:0 1px 3px #24102f}
   <h1>Trump vs. the Files</h1>
   <div class="low">
     <p id="hint">Tap, click or press Space to hop. Don’t touch the files. Drag to spin him.</p>
+    <small>Warning: loud jump scare when you hit the files.</small>
     <small>Cartoon parody. Not affiliated with or endorsed by anyone shown.</small>
     <button id="start" disabled>Loading</button>
   </div>
@@ -180,7 +181,7 @@ function buildHero(guest = false) { // guest: the grey-haired visitor who appear
     add(look, ball, M.black, [0, 0, r * .9], [r * .26, r * .3, r * .22]);
     add(look, bead, M.white, [-r * .14, r * .16, r * 1.08], r * .1);
     const half = new THREE.SphereGeometry(r * 1.07, 56, 28, 0, 2 * PI, 0, PI / 2);
-    const lid = new THREE.Group(); e.add(lid); add(lid, half, M.pale);
+    const lid = new THREE.Group(); e.add(lid); add(lid, half, M.pale); eyes.push({ root: e, look, lid });
     add(e, half, M.pale, [0, 0, 0], 1, [PI + .42, 0, 0]);
     for (let j = 0; j < 9; j++) { // bushy brow tufts
       const t = j / 8, bx = s * (.07 + t * .22), by = .185 + .035 * sin(t * 2.2);
@@ -236,9 +237,10 @@ function buildHero(guest = false) { // guest: the grey-haired visitor who appear
     add(leg, ball, M.black, [0, -.35, .08], [.112, .025, .19]);
     legs.push(leg);
   }
+  const file = new THREE.Group();
   if (guest) { // both hands hold up a folder
     arms.forEach((a, i) => { a.rotation.y = i ? 1 : -1; });
-    const file = new THREE.Group(); file.position.set(0, -.46, .5); file.rotation.x = -.12; body.add(file);
+    file.position.set(0, -.46, .5); file.rotation.x = -.12; body.add(file);
     add(file, new THREE.BoxGeometry(1, .5, .03), M.folder); add(file, new THREE.BoxGeometry(.94, .5, .02), M.shirt, [0, .03, -.025]);
     add(file, new THREE.BoxGeometry(1, .5, .03), M.folder, [0, .02, -.05]); add(file, new THREE.BoxGeometry(.3, .09, .03), M.folder, [-.3, .3, -.05]);
     add(file, new THREE.PlaneGeometry(.86, .24), new THREE.MeshStandardMaterial({ map: words('EPSTEIN FILES', 768, 214, '#fff8e6', '#b3142a', .5), roughness: .8 }), [0, 0, .018]);
@@ -246,7 +248,7 @@ function buildHero(guest = false) { // guest: the grey-haired visitor who appear
   }
   let tris = 0;
   root.traverse(o => { if (o.isMesh) tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; });
-  return { root, body, head, eyes, mouth, hair, tie, arms, legs, tris };
+  return { root, body, head, eyes, mouth, hair, tie, arms, legs, file, tris };
 }
 
 /* ---------- Scene ---------- */
@@ -278,7 +280,7 @@ scene.background = paint(4, 512, g => {
   }
   scene.environment = new THREE.PMREMGenerator(renderer).fromScene(env, .03).texture; scene.environmentIntensity = .65;
 }
-scene.add(new THREE.HemisphereLight(0xffe2c8, 0x6b2f5c, 1.1));
+const sky = new THREE.HemisphereLight(0xffe2c8, 0x6b2f5c, 1.1); scene.add(sky);
 const key = new THREE.DirectionalLight(0xfff0d8, 2.6); key.position.set(-5, 11, 9); key.castShadow = true;
 key.shadow.mapSize.set(1024, 1024); key.shadow.bias = -.0006; key.shadow.normalBias = .02;
 Object.assign(key.shadow.camera, { left: -13, right: 13, top: 10, bottom: -10, near: 1, far: 34 });
@@ -351,6 +353,11 @@ const B = buildHero(), SCALE = .72;
 B.root.scale.setScalar(SCALE); scene.add(B.root);
 // The visitor springs up behind the results card when the files are hit
 const guest = buildHero(true); guest.root.scale.setScalar(2.2); guest.root.visible = false; scene.add(guest.root);
+// Jump scare: a blackout sheet hangs between the world and him, and a red light glares from below
+const dark = new THREE.Mesh(new THREE.PlaneGeometry(90, 40), new THREE.MeshBasicMaterial({ color: 0x050106, transparent: true, opacity: 0, depthWrite: false, fog: false }));
+dark.position.z = 5; dark.visible = false; scene.add(dark);
+const glare = new THREE.PointLight(0xff3a20, 0, 14, 1.2); scene.add(glare);
+const SCARE_AT = .75, SCARE_END = 2; // seconds after the hit
 // Contact circles [x, y, radius] in world units, turned with his tilt
 const HITS = [[0, -.2, .46], [0, .29, .41], [0, -.62, .27]];
 
@@ -375,9 +382,27 @@ function tone(type, f0, f1, dur, vol, at = 0) {
   } catch {}
 }
 
+function shriek() { // clashing detuned saws and a noise burst, squashed by a limiter
+  if (muted || !ac) return;
+  try {
+    const t = ac.currentTime, len = 1.15, out = ac.createGain(), lim = ac.createDynamicsCompressor();
+    out.gain.setValueAtTime(.001, t); out.gain.exponentialRampToValueAtTime(.5, t + .02); out.gain.setValueAtTime(.5, t + .7); out.gain.exponentialRampToValueAtTime(.001, t + len);
+    lim.threshold.value = -18; lim.ratio.value = 16; out.connect(lim).connect(ac.destination);
+    for (const f of [311, 467, 701, 1130, 78]) {
+      const o = ac.createOscillator(), g = ac.createGain(), w = ac.createOscillator(), d = ac.createGain();
+      o.type = 'sawtooth'; o.frequency.setValueAtTime(f * .6, t); o.frequency.exponentialRampToValueAtTime(f * 1.5, t + .12); o.frequency.exponentialRampToValueAtTime(f * .8, t + len);
+      w.frequency.value = 23 + f % 17; d.gain.value = f * .12; w.connect(d).connect(o.frequency);
+      g.gain.value = .2; o.connect(g).connect(out); for (const n of [o, w]) { n.start(t); n.stop(t + len); }
+    }
+    const buf = ac.createBuffer(1, ac.sampleRate * len | 0, ac.sampleRate), data = buf.getChannelData(0), n = ac.createBufferSource(), g = ac.createGain();
+    for (let i = 0; i < data.length; i++) data[i] = random() * 2 - 1;
+    n.buffer = buf; g.gain.value = .35; n.connect(g).connect(out); n.start(t);
+  } catch {}
+}
+
 /* ---------- Rules ---------- */
 const G = -25, HOP = 8.4, TOP = 4.9;
-const S = { mode: 'title', x: 0, y: 0, vy: 0, tilt: 0, timer: 0, best: +store.get('files-best') || 0, hit: 1, shake: 0, zoom: 0, yaw: .35, t: 0, deadFor: 0, overFor: 0, files: false };
+const S = { mode: 'title', x: 0, y: 0, vy: 0, tilt: 0, timer: 0, best: +store.get('files-best') || 0, hit: 1, shake: 0, zoom: 0, yaw: .35, t: 0, deadFor: 0, overFor: 0, files: false, scared: false };
 let viewW = 10, playX = -2;
 const speed = () => 3.9 + min(S.timer, 40) * .045;
 const gapFor = n => 3.75 - min(n, 30) * .014;
@@ -402,8 +427,8 @@ function hop() {
   S.vy = HOP; S.hit = 0; ring(); tone('sine', 190, 52, .22, .5); tone('triangle', 420, 120, .06, .2);
 }
 function die(why, files = false) {
-  S.files = files;
-  show('dead'); S.deadFor = 0; S.shake = calm ? 0 : 1; S.vy = min(S.vy, 4);
+  S.files = files; S.scared = false;
+  show('dead'); S.deadFor = 0; if (files) $('hud').hidden = true; S.shake = calm ? 0 : 1; S.vy = min(S.vy, 4);
   S.best = max(S.best, S.timer); store.set('files-best', S.best);
   $('verdict').textContent = why; $('final').textContent = S.timer; $('best').textContent = S.best;
   tone('sawtooth', 300, 40, .5, .25); tone('sine', 120, 35, .6, .6);
@@ -434,7 +459,8 @@ function step(dt) {
   } else if (S.mode === 'dead') {
     S.deadFor += dt; S.vy += G * dt; S.y = max(S.y + S.vy * dt, FLOOR + .6);
     if (S.y > FLOOR + .6) S.tilt -= 5 * dt;
-    if (S.deadFor > .9) { show('over'); $('again').focus({ preventScroll: true }); }
+    if (S.files && !calm && !S.scared && S.deadFor >= SCARE_AT) { S.scared = true; shriek(); }
+    if (S.deadFor > (S.files && !calm ? SCARE_END : .9)) { show('over'); $('again').focus({ preventScroll: true }); }
   } else if (S.mode === 'title') scroll(.8 * dt);
 }
 function scroll(d) {
@@ -471,9 +497,22 @@ function pose(dt) {
   B.eyes.forEach((e, i) => { e.lid.rotation.x = blink ? 1.1 : gone ? -.9 : -.28; e.look.rotation.set(gone ? .5 - i : -.05, gone ? .5 - i : .05, 0); });
   for (const p of poles) { p.g.position.x = p.x; p.g.visible = !title && abs(p.x) < viewW; }
   for (const r of rings) if (r.visible) { const t = r.userData.t += dt * 2.4; r.scale.set(.3 + t * .7, .12 + t * .2, .3); r.material.opacity = 1 - t; r.visible = t < 1; }
-  const rise = gone && S.files ? clamp((S.deadFor + S.overFor - .35) * 2.2, 0, 1) : 0;
+  const rise = gone && S.files ? clamp((calm ? S.deadFor + S.overFor - .35 : S.overFor) * 2.2, 0, 1) : 0;
   S.overFor = S.mode === 'over' ? S.overFor + dt : 0;
-  guest.root.visible = rise > 0;
+  const night = S.mode === 'dead' && S.files && !calm, lunge = night && S.deadFor >= SCARE_AT;
+  dark.material.opacity = lerp(dark.material.opacity, night ? .96 : 0, 1 - Math.exp(-(night ? 12 : 6) * dt)); dark.visible = dark.material.opacity > .01;
+  guest.root.visible = rise > 0 || lunge; guest.file.visible = !lunge; glare.intensity = lunge ? 11 : 0;
+  key.intensity = lunge ? .25 : 2.6; sky.intensity = lunge ? .08 : 1.1; scene.environmentIntensity = lunge ? .1 : .65;
+  guest.mouth.scale.set(...(lunge ? [1.7, 3.6, 1.4] : [1.25, .45, 1]));
+  guest.eyes.forEach(v => { v.look.scale.set(lunge ? .6 : 1, lunge ? .6 : 1, 1); lunge ? v.root.scale.set(1.4, 1.5, .9) : v.root.scale.set(1.2, .86, .8); });
+  guest.arms.forEach((a, i) => a.rotation.set(0, (i ? 1 : -1) * (lunge ? .7 : 1), lunge ? (i ? -1 : 1) * 1.05 : 0));
+  if (lunge) { // from the far dark to filling the screen in a fifth of a second, then a violent shake
+    const t = S.deadFor - SCARE_AT, e = 1 - (1 - min(1, t / .2)) ** 3, near = max(4.3, 3.1 / camera.aspect), q = .07 * (1 - t * .5);
+    guest.root.position.set(sin(S.t * 97) * q, -.62 + cos(S.t * 83) * q, lerp(6, 18.7 - near, e));
+    guest.body.rotation.y = sin(S.t * 41) * .07; guest.head.rotation.z = sin(S.t * 67) * .1;
+    guest.eyes.forEach(v => { v.lid.rotation.x = -1.2; v.look.rotation.set(0, 0, 0); });
+    glare.position.set(0, -1.6, guest.root.position.z + 2);
+  }
   if (rise) { // ease out with a little overshoot
     const e = calm ? 1 : 1 + 2.7 * (rise - 1) ** 3 + 1.7 * (rise - 1) ** 2;
     guest.root.position.set(0, lerp(-7, 1.4, e), 4); guest.body.rotation.y = calm ? 0 : sin(S.t * 1.6) * .16;

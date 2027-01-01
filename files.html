@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Boomba Doomba</title>
-<meta name="claude:search" content="A 3D one-button arcade game. Tap, click or press Space to make Boomba Doomba, a teal walking drum, bonk his own head and hop through gaps between striped poles above and below. Touching a pole ends the run, and the timer counts up one for each gap. Sunset drum-land look in plum, coral and gold.">
+<title>Trump vs. the Files</title>
+<meta name="claude:search" content="A 3D one-button arcade game and cartoon parody. Tap, click or press Space to make a caricature of Donald Trump, in a blue suit and very long red tie, hop through gaps between tall stacks of file folders above and below. Touching a stack ends the run, and the timer counts up one for each gap. Sunset look in plum, coral and manila.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Nunito:wght@700;800&display=swap">
 <style>
@@ -33,21 +33,23 @@ button:focus-visible{outline:4px solid #fff3dc;outline-offset:3px}
 dl{margin:0;display:grid;grid-template-columns:1fr 1fr;gap:4px 34px}
 dt{grid-row:1}dd{margin:0;font:400 48px/1 "Bowlby One",Impact,sans-serif;color:#ffc53d}
 @media(max-width:620px){#title{padding-top:68px}}
+small{font-size:14px;text-shadow:0 1px 3px #24102f}
 </style>
 </head>
 <body>
-<canvas id="c" aria-label="Boomba Doomba game. Press Space to hop."></canvas>
+<canvas id="c" aria-label="Trump vs. the Files game. Press Space to hop."></canvas>
 <div id="hud" hidden>Timer<output id="timer">0</output></div>
 <section class="screen" id="title">
-  <h1>Boomba Doomba</h1>
+  <h1>Trump vs. the Files</h1>
   <div class="low">
-    <p id="hint">Tap, click or press Space to hop. Don’t touch the poles. Drag to spin him.</p>
+    <p id="hint">Tap, click or press Space to hop. Don’t touch the files. Drag to spin him.</p>
+    <small>Cartoon parody. Not affiliated with or endorsed by Donald Trump.</small>
     <button id="start" disabled>Loading</button>
   </div>
 </section>
 <section class="screen" id="over" hidden>
   <div class="card" role="status">
-    <h2 id="verdict">Bonked!</h2>
+    <h2 id="verdict">Hit the files!</h2>
     <dl><dt>Timer</dt><dd id="final">0</dd><dt>Best</dt><dd id="best">0</dd></dl>
     <button id="again">Play again</button>
   </div>
@@ -59,7 +61,7 @@ dt{grid-row:1}dd{margin:0;font:400 48px/1 "Bowlby One",Impact,sans-serif;color:#
 
 <script>
 addEventListener('error', () => {
-  if (!window.boomba) document.getElementById('hint').textContent = 'The 3D engine could not load. Check your connection and reload.';
+  if (!window.game) document.getElementById('hint').textContent = 'The 3D engine could not load. Check your connection and reload.';
 }, true);
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js"}}</script>
@@ -71,23 +73,22 @@ const lerp = THREE.MathUtils.lerp, clamp = THREE.MathUtils.clamp;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
-/* ---------- Character: every part is built from code, front faces +z ---------- */
-function buildBoomba() {
-  const phys = (color, o = {}) => new THREE.MeshPhysicalMaterial({ color, roughness: .4, ...o });
+/* ---------- Character: a cartoon caricature built from code, front faces +z ---------- */
+function buildHero() {
+  const phys = (color, o = {}) => new THREE.MeshPhysicalMaterial({ color, roughness: .5, ...o });
   const M = {
-    shell: phys(0x0fa3a0, { roughness: .28, clearcoat: 1, clearcoatRoughness: .12 }),
-    dark: phys(0x0a6a74, { roughness: .45 }),
-    gold: phys(0xffb52e, { metalness: .85, roughness: .24 }),
-    hide: phys(0xffe9c4, { roughness: .65 }),
-    rope: phys(0xfff3dc, { roughness: .8 }),
-    white: phys(0xffffff, { roughness: .1, clearcoat: 1 }),
-    iris: phys(0xff8a1f, { roughness: .2, clearcoat: 1 }),
-    black: phys(0x1b0c24, { roughness: .15, clearcoat: 1 }),
-    mouth: phys(0x4a0f2b, { roughness: .6 }),
-    tongue: phys(0xff5d7d, { roughness: .35, clearcoat: .6 }),
-    felt: phys(0xff4f8b, { roughness: .9, sheen: 1, sheenColor: new THREE.Color(0xffb3d0) }),
-    wood: phys(0xc9803f, { roughness: .5, clearcoat: .4 }),
-    shoe: phys(0x7a3ff2, { roughness: .4, clearcoat: .5 }),
+    face: phys(0xffffff, { vertexColors: true, roughness: .48 }),
+    skin: phys(0xf0a069), pale: phys(0xf7c197), fold: phys(0xc9743f),
+    hair: phys(0xffd25e, { roughness: .38, sheen: .6, sheenColor: new THREE.Color(0xfff0b0), side: THREE.DoubleSide }),
+    brow: phys(0xe2a93f),
+    suit: phys(0x21418f, { roughness: .7, sheen: .5, sheenColor: new THREE.Color(0x7f9fe8), side: THREE.DoubleSide }),
+    lapel: phys(0x17306f, { roughness: .55, side: THREE.DoubleSide }),
+    shirt: phys(0xffffff, { roughness: .7, side: THREE.DoubleSide }),
+    tie: phys(0xe0162b, { roughness: .3, clearcoat: .5, side: THREE.DoubleSide }),
+    white: phys(0xffffff, { roughness: .12, clearcoat: 1 }),
+    iris: phys(0x3f8fd8, { roughness: .2, clearcoat: 1 }),
+    black: phys(0x17101c, { roughness: .18, clearcoat: 1 }),
+    mouth: phys(0x5a1526), lip: phys(0xe07f6c, { roughness: .35 }), gold: phys(0xffb52e, { metalness: .85, roughness: .24 }),
   };
   const add = (parent, geo, mat, p = [0, 0, 0], s = 1, r = [0, 0, 0]) => {
     const m = new THREE.Mesh(geo, mat);
@@ -95,101 +96,132 @@ function buildBoomba() {
     m.castShadow = true; parent.add(m); return m;
   };
   const ball = new THREE.SphereGeometry(1, 64, 48), bead = new THREE.SphereGeometry(1, 28, 20);
-  const tube = (pts, r, seg = 80, sides = 20) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), seg, r, sides);
+  const tube = (pts, r, seg = 60, sides = 18) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), seg, r, sides);
+  const grid = (nu, nv, fn) => { // surface from a function of u, v in 0..1
+    const g = new THREE.PlaneGeometry(1, 1, nu, nv), p = g.attributes.position, uv = g.attributes.uv;
+    for (let i = 0; i < p.count; i++) p.setXYZ(i, ...fn(uv.getX(i), uv.getY(i)));
+    g.computeVertexNormals(); return g;
+  };
+  const caster = new THREE.Raycaster();
+  const frontOf = mesh => (x, y, miss = 0) => { // depth of a surface seen from the front
+    caster.set(V(x, y, 5), V(0, 0, -1)); const h = caster.intersectObject(mesh, false)[0]; return h ? h.point.z : miss;
+  };
+  const bump = (d, w) => Math.exp(-(d * d) / (w * w));
 
-  const root = new THREE.Group(); root.name = 'BoombaDoomba';
+  const root = new THREE.Group(); root.name = 'Hero';
   const body = new THREE.Group(); root.add(body);
 
-  // Barrel shell with carved flutes that fade out behind the face
-  const rad = y => .58 + .16 * cos(y * 1.9);
-  const prof = []; for (let i = 0; i <= 96; i++) { const y = -.62 + 1.24 * i / 96; prof.push(new THREE.Vector2(rad(y), y)); }
-  const shell = new THREE.LatheGeometry(prof, 256, PI), sp = shell.attributes.position;
-  for (let i = 0; i < sp.count; i++) {
-    const x = sp.getX(i), z = sp.getZ(i), a = Math.atan2(x, z);
-    const k = 1 + .02 * cos(a * 26) * THREE.MathUtils.smoothstep(abs(a), .8, 1.15);
-    sp.setX(i, x * k); sp.setZ(i, z * k);
+  // Suit jacket, shirt, lapels
+  const prof = new THREE.SplineCurve([[.01, -.9], [.3, -.9], [.38, -.74], [.4, -.55], [.38, -.34], [.27, -.19], [.1, -.13]].map(p => new THREE.Vector2(...p))).getPoints(90);
+  const tg = new THREE.LatheGeometry(prof, 160, PI); tg.scale(1.06, 1, .86); tg.computeVertexNormals();
+  const torso = new THREE.Mesh(tg, M.suit); torso.castShadow = true; torso.updateMatrixWorld();
+  const chest = frontOf(torso); body.add(torso);
+  add(body, grid(30, 50, (u, v) => { const y = -.17 - v * .5, x = (u * 2 - 1) * .17 * (1 - v); return [x, y, chest(x, y) + .008]; }), M.shirt);
+  for (const s of [1, -1]) {
+    add(body, grid(16, 50, (u, v) => {
+      const y = -.17 - v * .53, inner = .165 * (1 - v), wide = .04 + .1 * (v < .45 ? v / .45 : (1 - v) / .55);
+      const x = s * (inner + u * wide); return [x, y, chest(x, y) + .02 + .012 * sin(u * PI)];
+    }), M.lapel);
+    add(body, grid(12, 16, (u, v) => { const x = s * (.02 + u * .12), y = -.16 - v * .1 * (1 - u * .5); return [x, y, chest(x, y) + .04]; }), M.shirt);
   }
-  shell.computeVertexNormals();
-  add(body, shell, M.shell);
+  for (const y of [-.72, -.81]) add(body, bead, M.gold, [.07, y, chest(.07, y) + .005], [.022, .022, .012]);
+  // The very long tie hangs from its knot so that it can flap
+  const tie = new THREE.Group(); tie.position.set(0, -.2, 0); body.add(tie);
+  add(tie, grid(24, 120, (u, v) => {
+    const w = v < .88 ? .035 + .055 * v / .88 : .09 * (1 - v) / .12, y = -.02 - v * .84, x = (u * 2 - 1) * w;
+    return [x, y, max(chest(x, max(y - .2, -.85)), .3) + .05 + .018 * cos(u * PI - PI / 2)];
+  }), M.tie);
+  add(tie, ball, M.tie, [0, -.02, chest(0, -.22) + .045], [.05, .045, .035]);
 
-  // Drum skins, hoops and pegs
-  add(body, ball, M.hide, [0, .62, 0], [.64, .09, .64]);
-  add(body, ball, M.hide, [0, -.62, 0], [.64, .07, .64]);
-  const hoop = new THREE.TorusGeometry(.655, .055, 28, 180);
-  for (const y of [.6, -.6]) add(body, hoop, M.gold, [0, y, 0], 1, [PI / 2, 0, 0]);
-
-  // Zigzag lacing round the sides and back
-  const lace = [], N = 18;
-  for (let i = 0; i <= N; i++) {
-    const a = 1.02 + (2 * PI - 2.04) * i / N, y = i % 2 ? .47 : -.47, r = rad(y) + .03;
-    lace.push(V(r * sin(a), y, r * cos(a)));
-    add(body, bead, M.gold, [(r + .02) * sin(a), y, (r + .02) * cos(a)], .05);
-    if (i < N) { const b = a + (2 * PI - 2.04) / N / 2, q = rad(0) + .035; lace.push(V(q * sin(b), 0, q * cos(b))); }
+  // Head: one sculpted sphere with brow, jowls, chin and smile lines
+  const hg = new THREE.SphereGeometry(1, 224, 168, -PI / 2), hp = hg.attributes.position, col = new Float32Array(hp.count * 3);
+  const tan = new THREE.Color(0xf09a5c), light = new THREE.Color(0xf9cda6), blush = new THREE.Color(0xe8784f), C = new THREE.Color();
+  for (let i = 0; i < hp.count; i++) {
+    const x = hp.getX(i), y = hp.getY(i), z = hp.getZ(i), f = max(0, z), ax = abs(x);
+    const jowl = 1 + .13 * bump(y + .55, .32) - .05 * bump(y - .9, .4);
+    let k = 1 + .05 * f * bump(y - .24, .1) * bump(ax - .3, .32);                // brow
+    k += .05 * f * bump(y + .78, .16) * bump(x, .28);                            // chin
+    k += .05 * f * bump(y + .16, .2) * bump(ax - .55, .22);                      // cheeks
+    if (y < -.08 && y > -.62) k -= .03 * f * bump(ax - (.24 + (-y - .08) * .42), .035) * sin((-y - .08) / .54 * PI); // smile lines
+    hp.setXYZ(i, x * .455 * jowl * k, y * .54 * k, z * .46 * k);
+    C.copy(tan).lerp(light, f * .85 * bump(y - .12, .15) * bump(ax - .37, .2)).lerp(blush, f * .4 * bump(y + .2, .2) * bump(ax - .6, .2));
+    C.toArray(col, i * 3);
   }
-  add(body, tube(lace, .022, 700, 12), M.rope);
+  hg.setAttribute('color', new THREE.BufferAttribute(col, 3)); hg.computeVertexNormals();
+  const head = new THREE.Group(); head.position.set(0, .34, .03);
+  const skull = new THREE.Mesh(hg, M.face); skull.castShadow = true; skull.updateMatrixWorld();
+  const face = frontOf(skull); head.add(skull); body.add(head);
 
-  // Mismatched eyes, lids and brows
+  // Squinting eyes, lids and brows
   const eyes = [];
-  for (const [x, r] of [[-.25, .235], [.24, .185]]) {
-    const e = new THREE.Group(); e.position.set(x, .2, .66); e.rotation.y = x * .7; body.add(e);
+  for (const s of [-1, 1]) {
+    const r = .088, x = s * .172, y = .075, e = new THREE.Group();
+    e.position.set(x, y, face(x, y) - .025); e.rotation.y = s * .3; e.scale.set(1.2, .86, .8); head.add(e);
     add(e, ball, M.white, [0, 0, 0], r);
     const look = new THREE.Group(); e.add(look);
-    add(look, ball, M.iris, [0, 0, r * .74], [r * .52, r * .52, r * .34]);
-    add(look, ball, M.black, [0, 0, r * .9], [r * .3, r * .3, r * .22]);
+    add(look, ball, M.iris, [0, 0, r * .74], [r * .5, r * .55, r * .34]);
+    add(look, ball, M.black, [0, 0, r * .9], [r * .26, r * .3, r * .22]);
     add(look, bead, M.white, [-r * .14, r * .16, r * 1.08], r * .1);
-    const lid = new THREE.Group(); e.add(lid);
-    add(lid, new THREE.SphereGeometry(r * 1.06, 64, 32, 0, 2 * PI, 0, PI / 2), M.dark);
-    lid.rotation.x = -.2;
-    add(body, tube([V(x - r * .85, .46, .7), V(x, .53 - abs(x - .24) * .05, .78), V(x + r * .85, .46 + (x > 0 ? .07 : 0), .7)], .035, 48, 18), M.black);
-    eyes.push({ look, lid });
+    const half = new THREE.SphereGeometry(r * 1.07, 56, 28, 0, 2 * PI, 0, PI / 2);
+    const lid = new THREE.Group(); e.add(lid); add(lid, half, M.pale);
+    add(e, half, M.pale, [0, 0, 0], 1, [PI + .42, 0, 0]);
+    for (let j = 0; j < 9; j++) { // bushy brow tufts
+      const t = j / 8, bx = s * (.07 + t * .22), by = .185 + .035 * sin(t * 2.2);
+      add(head, ball, M.brow, [bx, by, face(bx, by) + .008], [.034, .02, .022], [0, 0, s * (.5 - t * .7)]);
+    }
+    add(head, ball, M.skin, [s * .47, .0, -.02], [.045, .11, .075], [0, 0, -s * .12]);
+    add(head, new THREE.TorusGeometry(.07, .018, 18, 60), M.skin, [s * .495, .01, -.01], [1, 1.35, 1], [0, PI / 2, 0]);
+    add(head, ball, M.skin, [s * .05, -.085, face(0, -.09) + .035], [.036, .032, .042]); // nostril wing
   }
+  add(head, tube([V(0, .13, face(0, .13) - .02), V(0, .02, face(0, .02) + .015), V(0, -.07, face(0, -.07) + .05)], .042, 50, 28), M.skin);
+  add(head, ball, M.skin, [0, -.075, face(0, -.075) + .055], [.058, .048, .052]);
 
-  // Big grin
-  const mouth = new THREE.Group(); mouth.position.set(0, -.2, .7); mouth.rotation.x = .1; body.add(mouth);
-  add(mouth, ball, M.mouth, [0, 0, 0], [.3, .15, .07]);
-  add(mouth, new THREE.TorusGeometry(1, .09, 24, 140), M.dark, [0, 0, .03], [.31, .16, .36]);
-  add(mouth, ball, M.tongue, [.04, -.075, .05], [.16, .06, .05]);
-  const tooth = new THREE.CapsuleGeometry(.04, .035, 14, 28);
-  add(mouth, tooth, M.white, [-.09, .085, .06]); add(mouth, tooth, M.white, [.01, .09, .065], 1.12);
+  // Pursed mouth that opens when he hops
+  const mouth = new THREE.Group(); mouth.position.set(0, -.245, face(0, -.245) + .002); head.add(mouth);
+  add(mouth, ball, M.mouth, [0, 0, 0], [.085, .045, .025]);
+  add(mouth, new THREE.TorusGeometry(1, .24, 28, 120), M.lip, [0, 0, .008], [.088, .046, .07]);
+  add(mouth, ball, M.white, [0, .022, .016], [.055, .016, .014]);
 
-  // Curled crest at the back of the head
-  const crest = new THREE.Group(); crest.position.set(0, .64, -.3); body.add(crest);
-  for (let i = 0; i < 7; i++) {
-    const t = i / 6 * 2 - 1, L = .62 - .22 * t * t, pts = [];
-    for (let j = 0; j <= 60; j++) { const u = j / 60; pts.push(new THREE.Vector2(.085 * sin(PI * Math.pow(u, .7)) * (1 - u * .35) + .0005, u * L)); }
-    const g = new THREE.LatheGeometry(pts, 40), p = g.attributes.position;
-    for (let j = 0; j < p.count; j++) { const u = p.getY(j) / L; p.setZ(j, p.getZ(j) * .55 - .28 * u * u); }
-    g.computeVertexNormals();
-    add(crest, g, i % 2 ? M.felt : M.iris, [t * .17, 0, 0], 1, [0, 0, -t * .75]);
+  // Golden swoop: a base shape covered in combed locks, arcing ear to ear
+  const hairAt = (a, b, lift = 0) => { // a: one ear to the other, b: forehead to nape
+    const th = PI * (.06 + .88 * a), ph = .7 + 2.95 * b, q = bump(b - .06, .16);
+    const r = 1 + lift + q * (.1 + .09 * sin(th + .5));
+    return [.5 * cos(th) * (1 + .04 * q), .07 + sin(th) * sin(ph) * .5 * r + .03 * q * cos(th), sin(th) * cos(ph) * .535 * r - .02];
+  };
+  const hair = new THREE.Group(); head.add(hair);
+  add(hair, grid(90, 90, (u, v) => hairAt(u, v, -.035)), M.hair);
+  let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const pos = [], nor = [], idx = [];
+  for (let i = 0; i < 190; i++) {
+    const b = i < 60 ? rnd() * .25 : rnd(), pts = [], a0 = rnd() * .1, a1 = 1 - rnd() * .1, skew = .05 + rnd() * .03, l = rnd() * .03, w = rnd() * 6;
+    for (let j = 0; j <= 8; j++) { const a = lerp(a0, a1, j / 8); pts.push(V(...hairAt(a, clamp(b + skew * (a - .5) * 1.6, 0, 1), l + .008 * sin(j + w)))); }
+    const g = tube(pts, .013 + rnd() * .014, 40, 8), at = pos.length / 3;
+    pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array); for (const n of g.index.array) idx.push(n + at);
   }
+  const locks = new THREE.BufferGeometry();
+  locks.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); locks.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); locks.setIndex(idx);
+  add(hair, locks, M.hair);
 
-  // One arm and one leg, mirrored for the other side
-  const arms = [], legs = [];
-  const fist = new THREE.CapsuleGeometry(.032, .06, 12, 20);
+  // Arms and legs
+  const arms = [], legs = [], finger = new THREE.CapsuleGeometry(.023, .07, 12, 20);
   for (const s of [1, -1]) {
-    const arm = new THREE.Group(); arm.position.set(s * .68, .02, .08); arm.scale.x = s; body.add(arm);
-    add(arm, tube([V(0, 0, 0), V(.17, -.08, .04), V(.3, .1, .08), V(.3, .38, .08)], .055), M.dark);
-    add(arm, ball, M.dark, [0, 0, 0], .085);
-    add(arm, new THREE.TorusGeometry(.065, .025, 20, 56), M.gold, [.3, .36, .08], 1, [PI / 2, 0, 0]);
-    add(arm, ball, M.hide, [.29, .47, .08], [.1, .11, .1]);
-    for (let f = 0; f < 4; f++) add(arm, fist, M.hide, [.22 + f * .045, .5 + f * .012, .165], 1, [.3, 0, .2]);
-    add(arm, tube([V(.42, .46, .1), V(.05, .62, .1), V(-.28, .77, .1)], .027, 50, 18), M.wood);
-    add(arm, ball, M.felt, [-.33, .79, .1], [.13, .12, .13]);
+    const arm = new THREE.Group(); arm.position.set(s * .34, -.32, .02); arm.scale.x = s; body.add(arm);
+    add(arm, ball, M.suit, [0, 0, 0], [.125, .13, .125]);
+    add(arm, tube([V(0, 0, 0), V(.13, -.03, .03), V(.25, .02, .07)], .088, 60, 32), M.suit);
+    add(arm, tube([V(.24, .015, .067), V(.285, .04, .08)], .074, 12, 32), M.shirt);
+    add(arm, ball, M.skin, [.335, .07, .09], [.07, .062, .048], [0, 0, .5]);
+    for (let f = 0; f < 4; f++) add(arm, finger, M.skin, [.4 - f * .012, .05 + f * .038, .09], 1, [0, 0, -1.25 + f * .17]);
+    add(arm, finger, M.skin, [.315, .145, .1], 1, [0, 0, .15]);
     arms.push(arm);
-
-    const leg = new THREE.Group(); leg.position.set(s * .27, -.62, .02); body.add(leg);
-    add(leg, tube([V(0, .05, 0), V(0, -.14, .05), V(0, -.34, 0)], .062, 60), M.dark);
-    add(leg, new THREE.TorusGeometry(.075, .035, 22, 64), M.hide, [0, -.29, .01], 1, [PI / 2, 0, 0]);
-    add(leg, ball, M.shoe, [0, -.4, .02], [.135, .12, .15]);
-    add(leg, ball, M.shoe, [0, -.43, .14], [.15, .095, .19]);
-    add(leg, ball, M.hide, [0, -.44, .25], [.125, .075, .1]);
-    add(leg, ball, M.white, [0, -.495, .1], [.17, .05, .27]);
-    for (let l = 0; l < 3; l++) add(leg, tube([V(-.08, -.35 - l * .02, .14 + l * .05), V(0, -.315 - l * .02, .15 + l * .05), V(.08, -.35 - l * .02, .14 + l * .05)], .013, 24, 10), M.rope);
+    const leg = new THREE.Group(); leg.position.set(s * .17, -.84, .02); body.add(leg);
+    add(leg, tube([V(0, .06, 0), V(0, -.1, .01), V(0, -.27, 0)], .115, 50, 36), M.suit);
+    add(leg, ball, M.black, [0, -.315, .08], [.105, .068, .18]);
+    add(leg, ball, M.black, [0, -.35, .08], [.112, .025, .19]);
     legs.push(leg);
   }
   let tris = 0;
   root.traverse(o => { if (o.isMesh) tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; });
-  return { root, body, eyes, mouth, crest, arms, legs, tris };
+  return { root, body, head, eyes, mouth, hair, tie, arms, legs, tris };
 }
 
 /* ---------- Scene ---------- */
@@ -224,7 +256,7 @@ Object.assign(key.shadow.camera, { left: -13, right: 13, top: 10, bottom: -10, n
 scene.add(key);
 
 const FLOOR = -4.1, std = (color, o) => new THREE.MeshStandardMaterial({ color, roughness: .7, ...o });
-// Sun, ringed like a drum skin
+// Ringed sun
 for (const [r, c] of [[9, 0xffa95e], [7.4, 0xffc274], [5.6, 0xffe0a0]]) {
   const m = new THREE.Mesh(new THREE.CircleGeometry(r, 96), new THREE.MeshBasicMaterial({ color: c, fog: false, toneMapped: false }));
   m.position.set(5, 1, -62 - r * .1); scene.add(m);
@@ -236,15 +268,16 @@ stripes.wrapS = stripes.wrapT = THREE.RepeatWrapping; stripes.repeat.set(40, 1);
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(160, 74), std(0xffffff, { map: stripes }));
 ground.rotation.x = -PI / 2; ground.position.set(0, FLOOR, -30); ground.receiveShadow = true; scene.add(ground);
 
-// Distant drum towers and clouds wrap round at their own speed
+// Distant filing cabinets and clouds wrap round at their own speed
 const scenery = [];
-const towerGeo = new THREE.CylinderGeometry(1, .9, 1, 48), rimGeo = new THREE.TorusGeometry(1, .07, 12, 64), puff = new THREE.SphereGeometry(1, 28, 20);
+const unit = new THREE.BoxGeometry(1, 1, 1), puff = new THREE.SphereGeometry(1, 28, 20), brass = std(0xffb52e), paperish = std(0xffe9c4);
 for (let i = 0; i < 16; i++) {
-  const far = i % 2, z = far ? -34 : -19, r = 1.3 + (i * 7 % 5) * .35, h = 1.6 + (i * 5 % 7) * (far ? .9 : .45), g = new THREE.Group();
-  const t = new THREE.Mesh(towerGeo, std([0x9c3a6b, 0x7b2c66, 0xc44d62][i % 3])); t.scale.set(r, h, r); t.position.y = h / 2;
-  const top = new THREE.Mesh(puff, std(0xffd9a0)); top.scale.set(r, .12, r); top.position.y = h;
-  g.add(t, top);
-  for (const y of [h, h * .12]) { const m = new THREE.Mesh(rimGeo, std(0xffb52e)); m.rotation.x = PI / 2; m.scale.setScalar(r); m.position.y = y; g.add(m); }
+  const far = i % 2, z = far ? -34 : -19, w = 2.3 + (i * 7 % 5) * .4, n = 2 + (i * 5 % 4) + far, g = new THREE.Group();
+  const shade = new THREE.Color([0x9c3a6b, 0x7b2c66, 0xc44d62][i % 3]), side = std(shade), front = std(shade.clone().offsetHSL(0, 0, .09));
+  const part = (mat, x, y, d, sx, sy, sz) => { const m = new THREE.Mesh(unit, mat); m.position.set(x, y, d); m.scale.set(sx, sy, sz); g.add(m); };
+  part(side, 0, n * .65 + .1, 0, w, n * 1.3 + .2, 2);
+  for (let j = 0; j < n; j++) { const y = .75 + j * 1.3; part(front, 0, y, 1, w * .88, 1.12, .12); part(brass, 0, y - .1, 1.1, w * .3, .12, .12); part(paperish, 0, y + .25, 1.07, w * .34, .24, .03); }
+  g.rotation.y = (i % 3 - 1) * .18;
   const span = far ? 64 : 48; g.position.set((i >> 1) / 8 * span - span / 2, FLOOR, z); scene.add(g); scenery.push({ g, span, k: 1 });
 }
 for (let i = 0; i < 7; i++) {
@@ -253,29 +286,46 @@ for (let i = 0; i < 7; i++) {
   g.position.set(i * 9 - 31, 4.5 + (i * 3 % 4) * 1.5, -30); scene.add(g); scenery.push({ g, span: 63, k: .5 });
 }
 
-/* ---------- Poles ---------- */
+/* ---------- Poles: stacks of file folders, each finished with a records box ---------- */
 const POLE_R = .55, CAP_R = .72, SPACING = 6.2, COUNT = 7;
-const poleTex = paint(256, 256, g => {
-  g.fillStyle = '#4b1f6b'; g.fillRect(0, 0, 256, 256); g.fillStyle = '#ffe9c4';
-  for (let k = -1; k < 2; k++) { g.beginPath(); g.moveTo(0, 256 * k + 256); g.lineTo(256, 256 * k); g.lineTo(256, 256 * k + 110); g.lineTo(0, 256 * k + 366); g.fill(); }
+const words = (text, w, h, bg, ink) => paint(w, h, g => {
+  g.fillStyle = bg; g.fillRect(0, 0, w, h); g.strokeStyle = ink; g.lineWidth = 8; g.strokeRect(10, 10, w - 20, h - 20);
+  g.fillStyle = ink; g.font = `900 ${h * .62}px Impact, "Arial Black", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, w / 2, h * .54);
 });
-poleTex.wrapS = poleTex.wrapT = THREE.RepeatWrapping; poleTex.repeat.set(1, 6);
-const poleMat = new THREE.MeshPhysicalMaterial({ map: poleTex, roughness: .35, clearcoat: .8 });
-const goldMat = std(0xffb52e, { metalness: .8, roughness: .28 });
-const shaft = new THREE.CylinderGeometry(POLE_R, POLE_R, 13, 64, 1); shaft.translate(0, -6.6, 0);
-const cap = new THREE.LatheGeometry([[0, 0], [.6, 0], [.69, -.03], [CAP_R, -.1], [CAP_R, -.3], [.69, -.37], [.56, -.42]].map(p => new THREE.Vector2(...p)).reverse(), 72);
+const label = new THREE.MeshStandardMaterial({ map: words('FILES', 384, 128, '#fff8e6', '#b3142a'), roughness: .8 });
+const folderGeo = new THREE.BoxGeometry(.96, .035, .96), paperGeo = new THREE.BoxGeometry(.9, .11, .9), tabGeo = new THREE.BoxGeometry(.26, .05, .03);
+const boxGeo = new THREE.BoxGeometry(CAP_R * 2, .4, 1.3), lidGeo = new THREE.BoxGeometry(CAP_R * 2, .13, 1.34), labelGeo = new THREE.PlaneGeometry(.66, .22);
+const folderMat = std(0xffffff), paperMat = std(0xfff6e4, { roughness: .9 }), boxMat = std(0xd9a566), lidMat = std(0xb97f45);
+const MANILA = [0xf2c879, 0xe8b65f, 0xf7d794, 0xe39a4f, 0x6fa8c9].map(c => new THREE.Color(c));
+const LAYERS = 72, PITCH = .18, dummy = new THREE.Object3D();
+function stack() {
+  const g = new THREE.Group();
+  const sets = [[folderGeo, folderMat, LAYERS * 2], [paperGeo, paperMat, LAYERS], [tabGeo, folderMat, LAYERS]].map(([a, b, n]) => {
+    const m = new THREE.InstancedMesh(a, b, n); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; g.add(m); return m;
+  });
+  for (let i = 0; i < LAYERS; i++) {
+    const y = -.49 - i * PITCH, x = (random() - .5) * .07, turn = (random() - .5) * .1, c = MANILA[i % 6 === 4 ? 4 : random() * 4 | 0];
+    const put = (m, n, dx, dy, dz) => { dummy.position.set(x + dx, y + dy, dz); dummy.rotation.y = turn; dummy.updateMatrix(); m.setMatrixAt(n, dummy.matrix); };
+    put(sets[0], i * 2, 0, .07, 0); put(sets[0], i * 2 + 1, 0, -.07, 0); put(sets[1], i, 0, 0, 0); put(sets[2], i, (i % 3 - 1) * .28, .03, .49);
+    sets[0].setColorAt(i * 2, c); sets[0].setColorAt(i * 2 + 1, c); sets[2].setColorAt(i, c);
+  }
+  const box = new THREE.Mesh(boxGeo, boxMat), lid = new THREE.Mesh(lidGeo, lidMat), tag = new THREE.Mesh(labelGeo, label);
+  box.position.y = -.2; lid.position.y = -.065; tag.position.set(0, -.255, .655);
+  for (const m of [box, lid]) m.castShadow = m.receiveShadow = true;
+  g.add(box, lid, tag); g.userData.tag = tag; return g;
+}
 const poles = Array.from({ length: COUNT }, () => {
-  const g = new THREE.Group(), lo = new THREE.Group(), hi = new THREE.Group();
-  for (const p of [lo, hi]) { for (const m of [new THREE.Mesh(shaft, poleMat), new THREE.Mesh(cap, goldMat)]) { m.castShadow = m.receiveShadow = true; p.add(m); } g.add(p); }
-  hi.rotation.z = PI; scene.add(g); g.visible = false;
+  const g = new THREE.Group(), lo = stack(), hi = stack();
+  hi.rotation.z = PI; hi.userData.tag.rotation.z = PI; // keep the label the right way up
+  g.add(lo, hi); scene.add(g); g.visible = false;
   return { g, lo, hi, x: 0, y: 0, gap: 0, passed: false };
 });
 
 /* ---------- Hero ---------- */
-const B = buildBoomba(), SCALE = .72;
+const B = buildHero(), SCALE = .72;
 B.root.scale.setScalar(SCALE); scene.add(B.root);
 // Contact circles [x, y, radius] in world units, turned with his tilt
-const HITS = [[0, .02, .54], [0, .42, .3], [0, -.62, .27]];
+const HITS = [[0, -.2, .46], [0, .29, .41], [0, -.62, .27]];
 
 const rings = Array.from({ length: 6 }, () => {
   const m = new THREE.Mesh(new THREE.TorusGeometry(1, .06, 10, 64), new THREE.MeshBasicMaterial({ color: 0xffe9c4, transparent: true, fog: false }));
@@ -300,7 +350,7 @@ function tone(type, f0, f1, dur, vol, at = 0) {
 
 /* ---------- Rules ---------- */
 const G = -25, HOP = 8.4, TOP = 4.9;
-const S = { mode: 'title', x: 0, y: 0, vy: 0, tilt: 0, timer: 0, best: +store.get('boomba-best') || 0, hit: 1, shake: 0, zoom: 0, yaw: .35, t: 0, deadFor: 0, last: 0 };
+const S = { mode: 'title', x: 0, y: 0, vy: 0, tilt: 0, timer: 0, best: +store.get('files-best') || 0, hit: 1, shake: 0, zoom: 0, yaw: .35, t: 0, deadFor: 0, last: 0 };
 let viewW = 10, playX = -2;
 const speed = () => 3.9 + min(S.timer, 40) * .045;
 const gapFor = n => 3.75 - min(n, 30) * .014;
@@ -326,7 +376,7 @@ function hop() {
 }
 function die(why) {
   show('dead'); S.deadFor = 0; S.shake = calm ? 0 : 1; S.vy = min(S.vy, 4);
-  S.best = max(S.best, S.timer); store.set('boomba-best', S.best);
+  S.best = max(S.best, S.timer); store.set('files-best', S.best);
   $('verdict').textContent = why; $('final').textContent = S.timer; $('best').textContent = S.best;
   tone('sawtooth', 300, 40, .5, .25); tone('sine', 120, 35, .6, .6);
 }
@@ -350,7 +400,7 @@ function step(dt) {
       p.x -= v;
       if (!p.passed && p.x + CAP_R < S.x - .54) { p.passed = true; $('timer').value = ++S.timer; tone('triangle', 660, 660, .12, .22); tone('triangle', 990, 990, .2, .22, .08); }
       if (p.x < -viewW / 2 - 2) { const last = poles.reduce((a, b) => b.x > a.x ? b : a); place(p, last.x + SPACING, last.y); }
-      if (touches(p)) return die('Bonked a pole!');
+      if (touches(p)) return die('Hit the files!');
     }
     if (S.y < FLOOR + .9) { S.y = FLOOR + .9; die('Hit the floor!'); }
   } else if (S.mode === 'dead') {
@@ -381,22 +431,23 @@ function pose(dt) {
   if (title) { S.x = 0; S.y = calm ? 0 : sin(S.t * 2) * .05; S.tilt = 0; if (!drag && !calm) S.yaw = lerp(S.yaw, .35 + sin(S.t * .7) * .4, min(1, dt * 1.2)); }
   else S.yaw = lerp(S.yaw, .62, min(1, dt * 7));
   B.root.position.set(S.x, S.y, 0); B.root.rotation.set(0, 0, S.tilt); B.body.rotation.y = S.yaw;
-  // mallets smack down at once, then lift again
-  const beat = title ? (calm ? 1 : (S.t * 1.4) % 1) : S.hit, lift = THREE.MathUtils.smoothstep(beat, .12, .7) * .55;
-  B.arms.forEach((a, i) => { a.rotation.z = (i ? 1 : -1) * (gone ? 1.1 : lift); });
-  const sq = 1 - .13 * Math.exp(-beat * 9); B.body.scale.set(2 - sq, sq, 2 - sq);
+  // arms slap down on each hop, then float back up; the tie streams behind
+  const beat = title ? (calm ? 1 : (S.t * .8) % 1) : S.hit, up = THREE.MathUtils.smoothstep(beat, .12, .7);
+  B.arms.forEach((a, i) => { a.rotation.z = (i ? -1 : 1) * (gone ? 1 : lerp(-.75, .4, up)); });
+  const sq = 1 + .07 * Math.exp(-beat * 9); B.body.scale.set(2 - sq, sq, 2 - sq);
   B.legs.forEach((l, i) => l.rotation.x = title ? 0 : gone ? (i ? -.9 : .7) : .25 + sin(S.t * 13 + i * PI) * .5);
-  B.crest.rotation.x = -.25 * (1 - beat) - clamp(S.vy, -8, 8) * (title ? 0 : .02);
-  B.mouth.scale.y = gone ? 1.5 : 1 + .5 * (1 - lift / .55);
+  B.tie.rotation.x = -(title ? .05 : .12 + clamp(-S.vy, 0, 9) * .07 + sin(S.t * 17) * .05);
+  B.hair.rotation.x = -.05 * (1 - up); B.head.rotation.z = title && !calm ? sin(S.t * 1.3) * .05 : 0;
+  B.mouth.scale.y = gone ? 2 : 1 + .8 * (1 - up);
   const blink = S.t % 3.4 < .13;
-  B.eyes.forEach((e, i) => { e.lid.rotation.x = blink ? 1.3 : gone ? -.7 : -.2; e.look.rotation.set(gone ? .5 - i : -.05, gone ? .5 - i : .12, 0); });
+  B.eyes.forEach((e, i) => { e.lid.rotation.x = blink ? 1.1 : gone ? -.9 : -.28; e.look.rotation.set(gone ? .5 - i : -.05, gone ? .5 - i : .05, 0); });
   for (const p of poles) { p.g.position.x = p.x; p.g.visible = !title && abs(p.x) < viewW; }
   for (const r of rings) if (r.visible) { const t = r.userData.t += dt * 2.4; r.scale.set(.3 + t * .7, .12 + t * .2, .3); r.material.opacity = 1 - t; r.visible = t < 1; }
   S.zoom = lerp(S.zoom, title ? 1 : 0, calm || S.zoom === 0 && title ? 1 : 1 - Math.exp(-5 * dt));
   S.shake = max(0, S.shake - dt * 2.6); const k = S.shake * S.shake * .25;
-  const near = camera.aspect < .8 ? 8.4 : 6.9;
-  camera.position.set(sin(S.t * 71) * k, lerp(.25, .25, S.zoom) + cos(S.t * 83) * k, lerp(18.7, near, S.zoom));
-  camera.lookAt(camera.position.x, lerp(.25, -.02, S.zoom), 0);
+  const near = camera.aspect < .8 ? 8.4 : 7.5;
+  camera.position.set(sin(S.t * 71) * k, lerp(.25, .1, S.zoom) + cos(S.t * 83) * k, lerp(18.7, near, S.zoom));
+  camera.lookAt(camera.position.x, lerp(.25, -.17, S.zoom), 0);
 }
 let acc = 0, before = performance.now();
 function frame(now) {
@@ -429,8 +480,8 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && S.m
 $('start').onclick = $('again').onclick = begin;
 $('mute').onclick = e => { muted = !muted; e.currentTarget.textContent = muted ? 'Sound off' : 'Sound on'; e.currentTarget.setAttribute('aria-pressed', muted); e.currentTarget.blur(); };
 
-window.boomba = { S, poles, B, step, hop }; // handy for testing in the console
-$('start').disabled = false; $('start').textContent = 'Start drumming';
+window.game = { S, poles, B, step, hop }; // handy for testing in the console
+$('start').disabled = false; $('start').textContent = 'Start hopping';
 requestAnimationFrame(frame);
 </script>
 </body>

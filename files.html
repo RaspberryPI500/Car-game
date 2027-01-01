@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Trump vs. the Files</title>
+<meta name="claude:search" content="A 3D one-button arcade game and cartoon parody. Tap, click or press Space to make a caricature of Donald Trump, in a blue suit and very long red tie, hop through gaps between pillars of many sizes above and below: file stacks, pride flags and clinic signs. Floating bombs give a short 2x speed boost. Touching any pillar ends the run, and a file stack also triggers a loud jump scare from a cartoon Jeffrey Epstein holding a folder. The timer counts up one for each gap. Sunset look in plum, coral and manila.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Nunito:wght@700;800&display=swap">
+<style>
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;color-scheme:dark;background:#3a1a4d;color:#fff3dc;font:800 17px/1.45 Nunito,system-ui,sans-serif;overflow:hidden;
+  user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+h1,h2,output,button{font-family:"Bowlby One",Impact,sans-serif;font-weight:400}
+.screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;
+  padding:clamp(16px,5vh,48px) 16px clamp(20px,5vh,44px);text-align:center;pointer-events:none}
+[hidden]{display:none!important}
+h1{margin:0;font-size:clamp(32px,8vw,52px);line-height:1.05;text-shadow:0 4px 0 #24102f}
+p{margin:0}
+.low{display:grid;gap:14px;justify-items:center}
+.low p{background:#2c133bdd;border-radius:14px;padding:8px 16px;max-width:30em}
+button{min-height:44px;border:0;border-radius:14px;padding:12px 28px;font-size:20px;background:#ffc53d;color:#2c133b;
+  box-shadow:0 5px 0 #a8620d;cursor:pointer;pointer-events:auto;touch-action:manipulation}
+button:active{transform:translateY(4px);box-shadow:0 1px 0 #a8620d}
+button:focus-visible{outline:4px solid #fff3dc;outline-offset:3px}
+#hud{position:fixed;top:clamp(10px,3vh,26px);left:0;right:0;text-align:center;pointer-events:none;line-height:1}
+#hud output{display:block;font-size:clamp(56px,11vh,92px);text-shadow:0 5px 0 #24102f}
+#mute{position:fixed;right:12px;top:12px;font:800 15px Nunito,sans-serif;padding:8px 14px;background:#2c133b;color:#fff3dc;box-shadow:none}
+#over{justify-content:flex-end}
+.card{background:#2c133b;border-radius:26px;padding:20px 28px 26px;display:grid;gap:12px;justify-items:center;width:min(340px,100%)}
+.card h2{margin:0;font-size:30px;line-height:1.05}
+dl{margin:0;display:grid;grid-template-columns:1fr 1fr;gap:4px 34px}
+dt{grid-row:1}dd{margin:0;font:400 48px/1 "Bowlby One",Impact,sans-serif;color:#ffc53d}
+@media(max-width:620px){#title{padding-top:68px}}
+#boost{display:inline-grid;gap:6px;margin-top:10px;padding:8px 14px 10px;border-radius:12px;background:#2c133b;color:#ffc53d}
+#boost i{width:110px;height:8px;border-radius:4px;background:#5a3a6b;overflow:hidden}#boost b{display:block;height:100%;background:#ffc53d}
+small{font-size:14px;text-shadow:0 1px 3px #24102f}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Trump vs. the Files game. Press Space to hop."></canvas>
+<div id="hud" hidden>Timer<output id="timer">0</output><div id="boost" hidden>2x speed<i><b id="left"></b></i></div></div>
+<section class="screen" id="title">
+  <h1>Trump vs. the Files</h1>
+  <div class="low">
+    <p id="hint">Tap, click or press Space to hop. Don’t touch the pillars. Grab a bomb for 2x speed.</p>
+    <small>Warning: loud jump scare when you hit the files.</small>
+    <small>Cartoon parody. Not affiliated with or endorsed by anyone shown.</small>
+    <button id="start" disabled>Loading</button>
+  </div>
+</section>
+<section class="screen" id="over" hidden>
+  <div class="card" role="status">
+    <h2 id="verdict">The files got released!</h2>
+    <dl><dt>Timer</dt><dd id="final">0</dd><dt>Best</dt><dd id="best">0</dd></dl>
+    <button id="again">Play again</button>
+  </div>
+</section>
+<section class="screen" id="paused" style="justify-content:center" hidden>
+  <div class="card"><h2>Paused</h2><p>Tap or press Space to carry on.</p></div>
+</section>
+<button id="mute" aria-pressed="false">Sound on</button>
+
+<script>
+addEventListener('error', () => {
+  if (!window.game) document.getElementById('hint').textContent = 'The 3D engine could not load. Check your connection and reload.';
+}, true);
+</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+const $ = id => document.getElementById(id);
+const { PI, sin, cos, abs, min, max, random } = Math;
+const lerp = THREE.MathUtils.lerp, clamp = THREE.MathUtils.clamp;
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+
+/* ---------- Character: a cartoon caricature built from code, front faces +z ---------- */
+function buildHero(guest = false) { // guest: the grey-haired visitor who appears with the files
+  const phys = (color, o = {}) => new THREE.MeshPhysicalMaterial({ color, roughness: .5, ...o });
+  const M = {
+    face: phys(0xffffff, { vertexColors: true, roughness: .48 }),
+    skin: phys(guest ? 0xe0a688 : 0xf0a069), pale: phys(guest ? 0xd99f82 : 0xf7c197), fold: phys(0xc9743f),
+    hair: phys(guest ? 0xb9b6b4 : 0xffd25e, { roughness: .38, sheen: .6, sheenColor: new THREE.Color(guest ? 0xffffff : 0xfff0b0), side: THREE.DoubleSide }),
+    brow: phys(guest ? 0x6b625e : 0xe2a93f),
+    suit: phys(guest ? 0x6c86a3 : 0x21418f, { roughness: .7, sheen: .5, sheenColor: new THREE.Color(0x7f9fe8), side: THREE.DoubleSide }),
+    lapel: phys(guest ? 0x4d6580 : 0x17306f, { roughness: .55, side: THREE.DoubleSide }),
+    shirt: phys(0xffffff, { roughness: .7, side: THREE.DoubleSide }),
+    tie: phys(0xe0162b, { roughness: .3, clearcoat: .5, side: THREE.DoubleSide }),
+    white: phys(0xffffff, { roughness: .12, clearcoat: 1 }),
+    iris: phys(guest ? 0x7a5a35 : 0x3f8fd8, { roughness: .2, clearcoat: 1 }),
+    black: phys(0x17101c, { roughness: .18, clearcoat: 1 }),
+    mouth: phys(0x5a1526), lip: phys(0xe07f6c, { roughness: .35 }), folder: phys(0xf2c879, { roughness: .8 }), gold: phys(0xffb52e, { metalness: .85, roughness: .24 }),
+  };
+  const add = (parent, geo, mat, p = [0, 0, 0], s = 1, r = [0, 0, 0]) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(...p); Array.isArray(s) ? m.scale.set(...s) : m.scale.setScalar(s); m.rotation.set(...r);
+    m.castShadow = true; parent.add(m); return m;
+  };
+  const ball = new THREE.SphereGeometry(1, 64, 48), bead = new THREE.SphereGeometry(1, 28, 20);
+  const tube = (pts, r, seg = 60, sides = 18) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), seg, r, sides);
+  const grid = (nu, nv, fn) => { // surface from a function of u, v in 0..1
+    const g = new THREE.PlaneGeometry(1, 1, nu, nv), p = g.attributes.position, uv = g.attributes.uv;
+    for (let i = 0; i < p.count; i++) p.setXYZ(i, ...fn(uv.getX(i), uv.getY(i)));
+    g.computeVertexNormals(); return g;
+  };
+  const frontOf = mesh => { // depth of a surface seen from the front, with its triangles sorted into a grid of cells
+    const p = mesh.geometry.attributes.position, id = mesh.geometry.index.array, K = 60, cells = new Map(), at = v => Math.floor(v * K);
+    for (let t = 0; t < id.length; t += 3) {
+      const [a, b, c] = [id[t], id[t + 1], id[t + 2]], xs = [p.getX(a), p.getX(b), p.getX(c)], ys = [p.getY(a), p.getY(b), p.getY(c)];
+      if (max(p.getZ(a), p.getZ(b), p.getZ(c)) < 0) continue;
+      for (let i = at(min(...xs)); i <= at(max(...xs)); i++) for (let j = at(min(...ys)); j <= at(max(...ys)); j++) {
+        const k = i * 1000 + j; cells.has(k) ? cells.get(k).push(t) : cells.set(k, [t]);
+      }
+    }
+    return (x, y, miss = 0) => {
+      let best = -Infinity;
+      for (const t of cells.get(at(x) * 1000 + at(y)) || []) {
+        const a = id[t], b = id[t + 1], c = id[t + 2], x0 = p.getX(c), y0 = p.getY(c);
+        const ax = p.getX(a) - x0, ay = p.getY(a) - y0, bx = p.getX(b) - x0, by = p.getY(b) - y0, d = ax * by - bx * ay;
+        if (abs(d) < 1e-12) continue;
+        const u = ((x - x0) * by - bx * (y - y0)) / d, v = (ax * (y - y0) - (x - x0) * ay) / d;
+        if (u >= -1e-6 && v >= -1e-6 && u + v <= 1 + 1e-6) best = max(best, u * p.getZ(a) + v * p.getZ(b) + (1 - u - v) * p.getZ(c));
+      }
+      return best > -Infinity ? best : miss;
+    };
+  };
+  const bump = (d, w) => Math.exp(-(d * d) / (w * w));
+
+  const root = new THREE.Group(); root.name = 'Hero';
+  const body = new THREE.Group(); root.add(body);
+
+  // Suit jacket, shirt, lapels
+  const prof = new THREE.SplineCurve([[.01, -.9], [.3, -.9], [.38, -.74], [.4, -.55], [.38, -.34], [.27, -.19], [.1, -.13]].map(p => new THREE.Vector2(...p))).getPoints(90);
+  const tg = new THREE.LatheGeometry(prof, 160, PI); tg.scale(1.06, 1, .86); tg.computeVertexNormals();
+  const torso = new THREE.Mesh(tg, M.suit); torso.castShadow = true; torso.updateMatrixWorld();
+  const chest = frontOf(torso); body.add(torso);
+  add(body, grid(30, 50, (u, v) => { const y = -.17 - v * .5, x = (u * 2 - 1) * .17 * (1 - v); return [x, y, chest(x, y) + .008]; }), M.shirt);
+  for (const s of [1, -1]) {
+    add(body, grid(16, 50, (u, v) => {
+      const y = -.17 - v * .53, inner = .165 * (1 - v), wide = .04 + .1 * (v < .45 ? v / .45 : (1 - v) / .55);
+      const x = s * (inner + u * wide); return [x, y, chest(x, y) + .02 + .012 * sin(u * PI)];
+    }), M.lapel);
+    add(body, grid(12, 16, (u, v) => { const x = s * (.02 + u * .12), y = -.16 - v * .1 * (1 - u * .5); return [x, y, chest(x, y) + .04]; }), M.shirt);
+  }
+  for (const y of [-.72, -.81]) add(body, bead, M.gold, [.07, y, chest(.07, y) + .005], [.022, .022, .012]);
+  // The very long tie hangs from its knot so that it can flap
+  const tie = new THREE.Group(); tie.position.set(0, -.2, 0); if (!guest) body.add(tie);
+  add(tie, grid(24, 120, (u, v) => {
+    const w = v < .88 ? .035 + .055 * v / .88 : .09 * (1 - v) / .12, y = -.02 - v * .84, x = (u * 2 - 1) * w;
+    return [x, y, max(chest(x, max(y - .2, -.85)), .3) + .05 + .018 * cos(u * PI - PI / 2)];
+  }), M.tie);
+  add(tie, ball, M.tie, [0, -.02, chest(0, -.22) + .045], [.05, .045, .035]);
+
+  // Head: one sculpted sphere with brow, jowls, chin and smile lines
+  const hg = new THREE.SphereGeometry(1, 224, 168, -PI / 2), hp = hg.attributes.position, col = new Float32Array(hp.count * 3);
+  const tan = new THREE.Color(guest ? 0xdfa385 : 0xf09a5c), light = new THREE.Color(guest ? 0xe8b79c : 0xf9cda6), blush = new THREE.Color(0xe8784f), C = new THREE.Color();
+  for (let i = 0; i < hp.count; i++) {
+    const x = hp.getX(i), y = hp.getY(i), z = hp.getZ(i), f = max(0, z), ax = abs(x);
+    const jowl = 1 + (guest ? .03 : .13) * bump(y + .55, .32) - .05 * bump(y - .9, .4);
+    let k = 1 + .05 * f * bump(y - .24, .1) * bump(ax - .3, .32);                // brow
+    k += .05 * f * bump(y + .78, .16) * bump(x, .28);                            // chin
+    k += .05 * f * bump(y + .16, .2) * bump(ax - .55, .22);                      // cheeks
+    if (y < -.08 && y > -.62) k -= .03 * f * bump(ax - (.24 + (-y - .08) * .42), .035) * sin((-y - .08) / .54 * PI); // smile lines
+    hp.setXYZ(i, x * .455 * jowl * k, y * .54 * k, z * .46 * k);
+    C.copy(tan).lerp(light, f * .85 * bump(y - .12, .15) * bump(ax - .37, .2)).lerp(blush, f * .4 * bump(y + .2, .2) * bump(ax - .6, .2));
+    C.toArray(col, i * 3);
+  }
+  hg.setAttribute('color', new THREE.BufferAttribute(col, 3)); hg.computeVertexNormals();
+  const head = new THREE.Group(); head.position.set(0, guest ? .38 : .34, .03); if (guest) head.scale.set(.86, 1.06, .95);
+  const skull = new THREE.Mesh(hg, M.face); skull.castShadow = true; skull.updateMatrixWorld();
+  const face = frontOf(skull); head.add(skull); body.add(head);
+
+  // Squinting eyes, lids and brows
+  const eyes = [];
+  for (const s of [-1, 1]) {
+    const r = .088, x = s * .172, y = .075, e = new THREE.Group();
+    e.position.set(x, y, face(x, y) - .025); e.rotation.y = s * .3; e.scale.set(1.2, .86, .8); head.add(e);
+    add(e, ball, M.white, [0, 0, 0], r);
+    const look = new THREE.Group(); e.add(look);
+    add(look, ball, M.iris, [0, 0, r * .74], [r * .5, r * .55, r * .34]);
+    add(look, ball, M.black, [0, 0, r * .9], [r * .26, r * .3, r * .22]);
+    add(look, bead, M.white, [-r * .14, r * .16, r * 1.08], r * .1);
+    const half = new THREE.SphereGeometry(r * 1.07, 56, 28, 0, 2 * PI, 0, PI / 2);
+    const lid = new THREE.Group(); e.add(lid); add(lid, half, M.pale); eyes.push({ root: e, look, lid });
+    add(e, half, M.pale, [0, 0, 0], 1, [PI + .42, 0, 0]);
+    for (let j = 0; j < 9; j++) { // bushy brow tufts
+      const t = j / 8, bx = s * (.07 + t * .22), by = .185 + .035 * sin(t * 2.2);
+      add(head, ball, M.brow, [bx, by, face(bx, by) + .008], [.034, .02, .022], [0, 0, s * (.5 - t * .7)]);
+    }
+    add(head, ball, M.skin, [s * .47, .0, -.02], [.045, .11, .075], [0, 0, -s * .12]);
+    add(head, new THREE.TorusGeometry(.07, .018, 18, 60), M.skin, [s * .495, .01, -.01], [1, 1.35, 1], [0, PI / 2, 0]);
+    add(head, ball, M.skin, [s * .05, -.085, face(0, -.09) + .035], [.036, .032, .042]); // nostril wing
+  }
+  add(head, tube([V(0, .13, face(0, .13) - .02), V(0, .02, face(0, .02) + .015), V(0, -.07, face(0, -.07) + .05)], .042, 50, 28), M.skin);
+  add(head, ball, M.skin, [0, -.075, face(0, -.075) + .055], [.058, .048, .052]);
+
+  // Pursed mouth that opens when he hops
+  const mouth = new THREE.Group(); mouth.position.set(0, -.245, face(0, -.245) + .002); head.add(mouth);
+  add(mouth, ball, M.mouth, [0, 0, 0], [.085, .045, .025]);
+  add(mouth, new THREE.TorusGeometry(1, .24, 28, 120), M.lip, [0, 0, .008], [.088, .046, .07]);
+  add(mouth, ball, M.white, [0, .022, .016], [.055, .016, .014]);
+
+  // Golden swoop: a base shape covered in combed locks, arcing ear to ear
+  const hairAt = (a, b, lift = 0) => { // a: one ear to the other, b: forehead to nape
+    const th = PI * (.06 + .88 * a), ph = (guest ? 1 : .7) + (guest ? 2.6 : 2.95) * b, q = bump(b - .06, .16) * (guest ? .45 : 1);
+    const r = 1 + lift + q * (.1 + .09 * sin(th + .5));
+    return [.5 * cos(th) * (1 + .04 * q), .07 + sin(th) * sin(ph) * .5 * r + .03 * q * cos(th), sin(th) * cos(ph) * .535 * r - .02];
+  };
+  const hair = new THREE.Group(); head.add(hair);
+  add(hair, grid(90, 90, (u, v) => hairAt(u, v, -.035)), M.hair);
+  let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const pos = [], nor = [], idx = [];
+  for (let i = 0; i < 190; i++) {
+    const b = i < 60 ? rnd() * .25 : rnd(), pts = [], a0 = rnd() * .1, a1 = 1 - rnd() * .1, skew = .05 + rnd() * .03, l = rnd() * .03, w = rnd() * 6;
+    for (let j = 0; j <= 8; j++) { const a = lerp(a0, a1, j / 8); pts.push(V(...hairAt(a, clamp(b + skew * (a - .5) * 1.6, 0, 1), l + .008 * sin(j + w)))); }
+    const g = tube(pts, .013 + rnd() * .014, 40, 8), at = pos.length / 3;
+    pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array); for (const n of g.index.array) idx.push(n + at);
+  }
+  const locks = new THREE.BufferGeometry();
+  locks.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); locks.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); locks.setIndex(idx);
+  add(hair, locks, M.hair);
+
+  // Arms and legs
+  const arms = [], legs = [], finger = new THREE.CapsuleGeometry(.023, .07, 12, 20);
+  for (const s of [1, -1]) {
+    const arm = new THREE.Group(); arm.position.set(s * .34, -.32, .02); arm.scale.x = s; body.add(arm);
+    add(arm, ball, M.suit, [0, 0, 0], [.125, .13, .125]);
+    add(arm, tube([V(0, 0, 0), V(.13, -.03, .03), V(.25, .02, .07)], .088, 60, 32), M.suit);
+    add(arm, tube([V(.24, .015, .067), V(.285, .04, .08)], .074, 12, 32), M.shirt);
+    add(arm, ball, M.skin, [.335, .07, .09], [.07, .062, .048], [0, 0, .5]);
+    for (let f = 0; f < 4; f++) add(arm, finger, M.skin, [.4 - f * .012, .05 + f * .038, .09], 1, [0, 0, -1.25 + f * .17]);
+    add(arm, finger, M.skin, [.315, .145, .1], 1, [0, 0, .15]);
+    arms.push(arm);
+    const leg = new THREE.Group(); leg.position.set(s * .17, -.84, .02); body.add(leg);
+    add(leg, tube([V(0, .06, 0), V(0, -.1, .01), V(0, -.27, 0)], .115, 50, 36), M.suit);
+    add(leg, ball, M.black, [0, -.315, .08], [.105, .068, .18]);
+    add(leg, ball, M.black, [0, -.35, .08], [.112, .025, .19]);
+    legs.push(leg);
+  }
+  const file = new THREE.Group();
+  if (guest) { // both hands hold up a folder
+    arms.forEach((a, i) => { a.rotation.y = i ? 1 : -1; });
+    file.position.set(0, -.46, .5); file.rotation.x = -.12; body.add(file);
+    add(file, new THREE.BoxGeometry(1, .5, .03), M.folder); add(file, new THREE.BoxGeometry(.94, .5, .02), M.shirt, [0, .03, -.025]);
+    add(file, new THREE.BoxGeometry(1, .5, .03), M.folder, [0, .02, -.05]); add(file, new THREE.BoxGeometry(.3, .09, .03), M.folder, [-.3, .3, -.05]);
+    add(file, new THREE.PlaneGeometry(.86, .24), new THREE.MeshStandardMaterial({ map: words('EPSTEIN FILES', 768, 214, '#fff8e6', '#b3142a', .5), roughness: .8 }), [0, 0, .018]);
+    mouth.scale.set(1.25, .45, 1);
+  }
+  let tris = 0;
+  root.traverse(o => { if (o.isMesh) tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; });
+  return { root, body, head, eyes, mouth, hair, tie, arms, legs, file, tris };
+}
+
+/* ---------- Scene ---------- */
+const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true });
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.1;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene(); scene.fog = new THREE.Fog(0xf08a6a, 24, 75);
+const camera = new THREE.PerspectiveCamera(30, 1, .1, 200);
+
+const paint = (w, h, fn) => {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'));
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+};
+const words = (text, w, h, bg, ink, size = .62) => paint(w, h, g => {
+  g.fillStyle = bg; g.fillRect(0, 0, w, h); g.strokeStyle = ink; g.lineWidth = 8; g.strokeRect(10, 10, w - 20, h - 20);
+  g.fillStyle = ink; g.font = `900 ${h * size}px Impact, "Arial Black", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, w / 2, h * .54, w - 60);
+});
+scene.background = paint(4, 512, g => {
+  const k = g.createLinearGradient(0, 0, 0, 512);
+  [[0, '#3a1a4d'], [.3, '#8c2f63'], [.58, '#f0694f'], [.8, '#ffb066']].forEach(s => k.addColorStop(...s));
+  g.fillStyle = k; g.fillRect(0, 0, 4, 512);
+});
+{ // soft studio reflections for the glossy parts
+  const env = new THREE.Scene();
+  env.add(new THREE.Mesh(new THREE.SphereGeometry(20), new THREE.MeshBasicMaterial({ color: 0x8a5575, side: THREE.BackSide })));
+  for (const [x, y, z, w, h, i] of [[-6, 8, 8, 7, 5, 7], [9, 3, 6, 3, 8, 4], [0, -8, 3, 14, 5, .6]]) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(i, i * .9, i * .75), side: THREE.DoubleSide }));
+    m.position.set(x, y, z); m.lookAt(0, 0, 0); env.add(m);
+  }
+  scene.environment = new THREE.PMREMGenerator(renderer).fromScene(env, .03).texture; scene.environmentIntensity = .65;
+}
+const sky = new THREE.HemisphereLight(0xffe2c8, 0x6b2f5c, 1.1); scene.add(sky);
+const key = new THREE.DirectionalLight(0xfff0d8, 2.6); key.position.set(-5, 11, 9); key.castShadow = true;
+key.shadow.mapSize.set(1024, 1024); key.shadow.bias = -.0006; key.shadow.normalBias = .02;
+Object.assign(key.shadow.camera, { left: -13, right: 13, top: 10, bottom: -10, near: 1, far: 34 });
+scene.add(key);
+
+const FLOOR = -4.1, std = (color, o) => new THREE.MeshStandardMaterial({ color, roughness: .7, ...o });
+// Ringed sun
+for (const [r, c] of [[9, 0xffa95e], [7.4, 0xffc274], [5.6, 0xffe0a0]]) {
+  const m = new THREE.Mesh(new THREE.CircleGeometry(r, 96), new THREE.MeshBasicMaterial({ color: c, fog: false, toneMapped: false }));
+  m.position.set(5, 1, -62 - r * .1); scene.add(m);
+}
+const stripes = paint(256, 256, g => {
+  g.fillStyle = '#b8434f'; g.fillRect(0, 0, 256, 256); g.fillStyle = '#c9525a'; g.fillRect(0, 0, 128, 256);
+});
+stripes.wrapS = stripes.wrapT = THREE.RepeatWrapping; stripes.repeat.set(40, 1);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(160, 74), std(0xffffff, { map: stripes }));
+ground.rotation.x = -PI / 2; ground.position.set(0, FLOOR, -30); ground.receiveShadow = true; scene.add(ground);
+
+// Distant filing cabinets and clouds wrap round at their own speed
+const scenery = [];
+const unit = new THREE.BoxGeometry(1, 1, 1), puff = new THREE.SphereGeometry(1, 28, 20), brass = std(0xffb52e), paperish = std(0xffe9c4);
+for (let i = 0; i < 16; i++) {
+  const far = i % 2, z = far ? -34 : -19, w = 2.3 + (i * 7 % 5) * .4, n = 2 + (i * 5 % 4) + far, g = new THREE.Group();
+  const shade = new THREE.Color([0x9c3a6b, 0x7b2c66, 0xc44d62][i % 3]), side = std(shade), front = std(shade.clone().offsetHSL(0, 0, .09));
+  const part = (mat, x, y, d, sx, sy, sz) => { const m = new THREE.Mesh(unit, mat); m.position.set(x, y, d); m.scale.set(sx, sy, sz); g.add(m); };
+  part(side, 0, n * .65 + .1, 0, w, n * 1.3 + .2, 2);
+  for (let j = 0; j < n; j++) { const y = .75 + j * 1.3; part(front, 0, y, 1, w * .88, 1.12, .12); part(brass, 0, y - .1, 1.1, w * .3, .12, .12); part(paperish, 0, y + .25, 1.07, w * .34, .24, .03); }
+  g.rotation.y = (i % 3 - 1) * .18;
+  const span = far ? 64 : 48; g.position.set((i >> 1) / 8 * span - span / 2, FLOOR, z); scene.add(g); scenery.push({ g, span, k: 1 });
+}
+for (let i = 0; i < 7; i++) {
+  const g = new THREE.Group(), m = std(0xffd8c2, { roughness: 1, emissive: 0xa8456a, emissiveIntensity: .35 });
+  for (let j = 0; j < 5; j++) { const s = new THREE.Mesh(puff, m), r = 1.25 - abs(j - 2) * .32; s.scale.set(r * 1.2, r * .75, r * .8); s.position.x = (j - 2) * 1.15; g.add(s); }
+  g.position.set(i * 9 - 31, 4.5 + (i * 3 % 4) * 1.5, -30); scene.add(g); scenery.push({ g, span: 63, k: .5 });
+}
+
+/* ---------- Pillars: file stacks, pride flags or clinic signs, in many sizes ---------- */
+const POLE_R = .55, CAP_R = .72, SPACING = 6.2, COUNT = 7;
+const label = new THREE.MeshStandardMaterial({ map: words('FILES', 384, 128, '#fff8e6', '#b3142a'), roughness: .8 });
+const folderGeo = new THREE.BoxGeometry(.96, .035, .96), paperGeo = new THREE.BoxGeometry(.9, .11, .9), tabGeo = new THREE.BoxGeometry(.26, .05, .03);
+const boxGeo = new THREE.BoxGeometry(CAP_R * 2, .4, 1.3), lidGeo = new THREE.BoxGeometry(CAP_R * 2, .13, 1.34), labelGeo = new THREE.PlaneGeometry(.66, .22);
+const folderMat = std(0xffffff), paperMat = std(0xfff6e4, { roughness: .9 }), boxMat = std(0xd9a566), lidMat = std(0xb97f45);
+const MANILA = [0xf2c879, 0xe8b65f, 0xf7d794, 0xe39a4f, 0x6fa8c9].map(c => new THREE.Color(c));
+const LAYERS = 72, PITCH = .18, dummy = new THREE.Object3D();
+function fileStack() {
+  const g = new THREE.Group();
+  const sets = [[folderGeo, folderMat, LAYERS * 2], [paperGeo, paperMat, LAYERS], [tabGeo, folderMat, LAYERS]].map(([a, b, n]) => {
+    const m = new THREE.InstancedMesh(a, b, n); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; g.add(m); return m;
+  });
+  for (let i = 0; i < LAYERS; i++) {
+    const y = -.49 - i * PITCH, x = (random() - .5) * .07, turn = (random() - .5) * .1, c = MANILA[i % 6 === 4 ? 4 : random() * 4 | 0];
+    const put = (m, n, dx, dy, dz) => { dummy.position.set(x + dx, y + dy, dz); dummy.rotation.y = turn; dummy.updateMatrix(); m.setMatrixAt(n, dummy.matrix); };
+    put(sets[0], i * 2, 0, .07, 0); put(sets[0], i * 2 + 1, 0, -.07, 0); put(sets[1], i, 0, 0, 0); put(sets[2], i, (i % 3 - 1) * .28, .03, .49);
+    sets[0].setColorAt(i * 2, c); sets[0].setColorAt(i * 2 + 1, c); sets[2].setColorAt(i, c);
+  }
+  const box = new THREE.Mesh(boxGeo, boxMat), lid = new THREE.Mesh(lidGeo, lidMat), tag = new THREE.Mesh(labelGeo, label);
+  box.position.y = -.2; lid.position.y = -.065; tag.position.set(0, -.255, .655);
+  for (const m of [box, lid]) m.castShadow = m.receiveShadow = true;
+  g.add(box, lid, tag); g.userData.tag = tag; return g;
+}
+// Flags and signs hang on a post. In the top pillar, which is turned over, each panel is turned back upright
+const flagTex = paint(256, 192, g => ['#e40303', '#ff8c00', '#ffed00', '#008026', '#24408e', '#732982'].forEach((c, i) => { g.fillStyle = c; g.fillRect(0, i * 32, 256, 33); }));
+const signTex = paint(384, 384, g => {
+  g.fillStyle = '#ffffff'; g.fillRect(0, 0, 384, 384); g.fillStyle = '#0b7f8c'; g.fillRect(0, 0, 384, 128); g.fillRect(0, 352, 384, 32);
+  g.fillStyle = '#ffffff'; g.fillRect(174, 20, 36, 88); g.fillRect(148, 46, 88, 36);
+  g.fillStyle = '#0b4f5c'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 84px "Arial Black", Arial, sans-serif';
+  g.fillText('ABORTION', 192, 190, 352); g.fillText('CLINIC', 192, 290, 330);
+});
+const clothGeo = new THREE.PlaneGeometry(1.06, .74, 40, 12);
+{ const a = clothGeo.attributes.position; for (let i = 0; i < a.count; i++) { const x = a.getX(i) + .53; a.setZ(i, .06 * x * sin(x * 9 + a.getY(i) * 1.5)); } clothGeo.computeVertexNormals(); }
+const signGeo = new THREE.BoxGeometry(1.08, 1.08, .16), rodGeo = new THREE.CylinderGeometry(.025, .025, .84, 14), knobGeo = new THREE.SphereGeometry(.05, 16, 12);
+const signSide = std(0x0b7f8c), signFace = std(0xffffff, { map: signTex, emissive: 0xffffff, emissiveMap: signTex, emissiveIntensity: .25 });
+const postGeo = new THREE.BoxGeometry(.8, 13, .7), plateGeo = new THREE.BoxGeometry(CAP_R * 2, .4, 1.3);
+const whiteMat = std(0xfff6ea), sunny = std(0xffcf4a), clothMat = std(0xffffff, { map: flagTex, side: THREE.DoubleSide }), goldMat = std(0xffb52e, { metalness: .8, roughness: .28 });
+function signPost(kind, flip) {
+  const g = new THREE.Group(), pride = kind === 'pride', pitch = pride ? .9 : 1.18, n = Math.ceil(13 / pitch);
+  const post = new THREE.Mesh(postGeo, whiteMat), plate = new THREE.Mesh(plateGeo, pride ? sunny : signSide);
+  post.position.y = -6.6; plate.position.y = -.2; g.add(post, plate);
+  const parts = pride ? [[clothGeo, clothMat, .01, 0], [rodGeo, goldMat, -.52, 0], [knobGeo, goldMat, -.52, .43]] : [[signGeo, [signSide, signSide, signSide, signSide, signFace, signFace], 0, 0]];
+  for (const [geo, mat, dx, dy] of parts) {
+    const m = new THREE.InstancedMesh(geo, mat, n), f = flip ? -1 : 1; m.frustumCulled = false; g.add(m);
+    for (let i = 0; i < n; i++) { dummy.position.set(dx * f, -.42 - pitch * (i + .5) + dy * f, pride ? .44 : .4); dummy.rotation.set(0, 0, flip ? PI : 0); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); }
+  }
+  for (const m of g.children) m.castShadow = m.receiveShadow = true;
+  return g;
+}
+const KINDS = ['files', 'pride', 'clinic'];
+const poles = Array.from({ length: COUNT }, () => {
+  const g = new THREE.Group(), half = flip => {
+    const h = new THREE.Group(), skins = [fileStack(), signPost('pride', flip), signPost('clinic', flip)];
+    if (flip) { h.rotation.z = PI; skins[0].userData.tag.rotation.z = PI; } // keep the label the right way up
+    h.add(...skins); g.add(h); return h;
+  };
+  const lo = half(false), hi = half(true); scene.add(g); g.visible = false;
+  return { g, lo, hi, x: 0, y: 0, gap: 0, w: 1, kind: 'files', passed: false };
+});
+function dress(p, kind, w) { // size scales the picture and the contact shape together
+  p.kind = kind; p.w = w;
+  for (const h of [p.lo, p.hi]) { h.scale.setScalar(w); h.children.forEach((c, i) => c.visible = KINDS[i] === kind); }
+}
+
+/* ---------- Bomb: pickup, drop and blast ---------- */
+function buildBomb() {
+  const g = new THREE.Group(), shape = new THREE.Group(), olive = std(0x5d6b3a, { roughness: .45 }), red = std(0xe0162b);
+  const prof = new THREE.SplineCurve([[.001, -.5], [.13, -.42], [.21, -.22], [.22, 0], [.17, .22], [.09, .4], [.07, .5]].map(q => new THREE.Vector2(...q))).getPoints(48);
+  const put = (geo, mat, y = 0, ry = 0) => { const m = new THREE.Mesh(geo, mat); m.position.y = y; m.rotation.y = ry; m.castShadow = true; shape.add(m); return m; };
+  put(new THREE.LatheGeometry(prof, 64), olive); put(new THREE.SphereGeometry(.1, 32, 20), red, -.44);
+  put(new THREE.CylinderGeometry(.226, .224, .06, 64, 1, true), goldMat, -.06);
+  for (let i = 0; i < 2; i++) put(new THREE.BoxGeometry(.5, .2, .025), olive, .45, PI / 4 + i * PI / 2);
+  put(new THREE.TorusGeometry(.25, .02, 12, 48), olive, .5).rotation.x = PI / 2;
+  g.add(shape); scene.add(g); g.visible = false; return { g, shape };
+}
+const pickup = buildBomb(), falling = buildBomb();
+const halo = new THREE.Mesh(new THREE.TorusGeometry(.62, .035, 14, 72), new THREE.MeshBasicMaterial({ color: 0xffdf5a, fog: false }));
+const badge = new THREE.Sprite(new THREE.SpriteMaterial({ fog: false, map: paint(128, 128, g => {
+  g.fillStyle = '#2c133b'; g.beginPath(); g.arc(64, 64, 62, 0, 7); g.fill(); g.fillStyle = '#ffc53d'; g.beginPath(); g.arc(64, 64, 54, 0, 7); g.fill();
+  g.fillStyle = '#2c133b'; g.font = '900 62px "Arial Black", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('2x', 64, 68, 92);
+}) }));
+badge.scale.setScalar(.46); badge.position.set(.45, .48, .3); pickup.g.add(halo, badge);
+const blast = new THREE.Group(), blastGlow = new THREE.PointLight(0xff9a3a, 0, 30, 1.2); scene.add(blast, blastGlow); blast.visible = false;
+const puffs = Array.from({ length: 30 }, (_, i) => {
+  const m = new THREE.Mesh(puff, new THREE.MeshStandardMaterial({ roughness: 1 })), a = i * 2.4, cap = i < 16, base = i >= 24;
+  m.userData = { a, cap, base, r: cap ? .5 + (i % 4) * .38 : base ? 2.4 : .25, y: cap ? 4.2 + (i % 3) * .5 : base ? .3 : .6 + (i - 16) * .45, s: cap ? 1.15 : base ? .75 : .7 };
+  m.castShadow = true; blast.add(m); return m;
+});
+const shock = new THREE.Mesh(new THREE.TorusGeometry(1, .07, 12, 90), new THREE.MeshBasicMaterial({ color: 0xffe9a8, transparent: true, fog: false })); shock.rotation.x = PI / 2; blast.add(shock);
+const HOT = [0xfff0a0, 0xff9a2e, 0xe0432a, 0x5a2a4a].map(c => new THREE.Color(c));
+const streaks = new THREE.InstancedMesh(new THREE.BoxGeometry(1, .03, .03), new THREE.MeshBasicMaterial({ color: 0xfff3dc, transparent: true, opacity: 0, fog: false }), 26);
+streaks.frustumCulled = false; streaks.visible = false; scene.add(streaks);
+
+/* ---------- Hero ---------- */
+const B = buildHero(), SCALE = .72;
+B.root.scale.setScalar(SCALE); scene.add(B.root);
+// The visitor springs up behind the results card when the files are hit
+const guest = buildHero(true); guest.root.scale.setScalar(2.2); guest.root.visible = false; scene.add(guest.root);
+// Jump scare: a blackout sheet hangs between the world and him, and a red light glares from below
+const dark = new THREE.Mesh(new THREE.PlaneGeometry(90, 40), new THREE.MeshBasicMaterial({ color: 0x050106, transparent: true, opacity: 0, depthWrite: false, fog: false }));
+dark.position.z = 5; dark.visible = false; scene.add(dark);
+const glare = new THREE.PointLight(0xff3a20, 0, 14, 1.2); scene.add(glare);
+const SCARE_AT = .75, SCARE_END = 2; // seconds after the hit
+// Contact circles [x, y, radius] in world units, turned with his tilt
+const HITS = [[0, -.2, .46], [0, .29, .41], [0, -.62, .27]];
+
+const rings = Array.from({ length: 6 }, () => {
+  const m = new THREE.Mesh(new THREE.TorusGeometry(1, .06, 10, 64), new THREE.MeshBasicMaterial({ color: 0xffe9c4, transparent: true, fog: false }));
+  m.visible = false; m.userData.t = 1; scene.add(m); return m;
+});
+let ringAt = 0;
+const ring = () => { const m = rings[ringAt++ % 6]; m.userData.t = 0; m.visible = true; m.position.set(S.x, S.y - .5, 0); };
+
+/* ---------- Sound, all synthesised ---------- */
+let ac, muted = false;
+const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+function tone(type, f0, f1, dur, vol, at = 0) {
+  if (muted) return;
+  try {
+    ac ||= new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume().catch(() => {});
+    const t = ac.currentTime + at, o = ac.createOscillator(), g = ac.createGain();
+    o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+    o.connect(g).connect(ac.destination); o.start(t); o.stop(t + dur);
+  } catch {}
+}
+
+function shriek() { // clashing detuned saws and a noise burst, squashed by a limiter
+  if (muted || !ac) return;
+  try {
+    const t = ac.currentTime, len = 1.15, out = ac.createGain(), lim = ac.createDynamicsCompressor();
+    out.gain.setValueAtTime(.001, t); out.gain.exponentialRampToValueAtTime(.5, t + .02); out.gain.setValueAtTime(.5, t + .7); out.gain.exponentialRampToValueAtTime(.001, t + len);
+    lim.threshold.value = -18; lim.ratio.value = 16; out.connect(lim).connect(ac.destination);
+    for (const f of [311, 467, 701, 1130, 78]) {
+      const o = ac.createOscillator(), g = ac.createGain(), w = ac.createOscillator(), d = ac.createGain();
+      o.type = 'sawtooth'; o.frequency.setValueAtTime(f * .6, t); o.frequency.exponentialRampToValueAtTime(f * 1.5, t + .12); o.frequency.exponentialRampToValueAtTime(f * .8, t + len);
+      w.frequency.value = 23 + f % 17; d.gain.value = f * .12; w.connect(d).connect(o.frequency);
+      g.gain.value = .2; o.connect(g).connect(out); for (const n of [o, w]) { n.start(t); n.stop(t + len); }
+    }
+    const buf = ac.createBuffer(1, ac.sampleRate * len | 0, ac.sampleRate), data = buf.getChannelData(0), n = ac.createBufferSource(), g = ac.createGain();
+    for (let i = 0; i < data.length; i++) data[i] = random() * 2 - 1;
+    n.buffer = buf; g.gain.value = .35; n.connect(g).connect(out); n.start(t);
+  } catch {}
+}
+
+/* ---------- Rules ---------- */
+const G = -25, HOP = 8.4, TOP = 4.9;
+const BOOST = 3.2, FALL = .45, BLAST_Z = -7;
+const S = { boost: 0, rush: 0, fall: -1, blastT: -1, pickX: 0, pickY: 0, pickOn: false, nextBomb: 3, bag: [], mode: 'title', x: 0, y: 0, vy: 0, tilt: 0, timer: 0, best: +store.get('files-best') || 0, hit: 1, shake: 0, zoom: 0, yaw: .35, t: 0, deadFor: 0, overFor: 0, files: false, scared: false };
+let viewW = 10, playX = -2;
+const speed = () => (3.9 + min(S.timer, 40) * .045) * (1 + S.rush);
+const gapFor = n => 3.75 - min(n, 30) * .014;
+let made = 0;
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+function place(p, x, prev) {
+  if (!S.bag.length) S.bag = shuffle(['files', 'files', 'pride', 'clinic']);
+  const kind = S.bag.pop(), w = kind === 'files' ? .65 + random() * .8 : .95 + random() * .5; // signs stay big enough to read
+  dress(p, kind, w);
+  const gap = gapFor(made) + max(0, w - 1) * 1.1 + random() * .35, lo = FLOOR + 1.15 + gap / 2, hi = TOP - .6 - gap / 2;
+  const y = clamp((prev ?? 0) + (random() * 2 - 1) * 2.7, lo, hi);
+  if (made >= S.nextBomb && !S.pickOn) { // now and then a bomb floats halfway between two pillars
+    S.pickOn = true; S.pickX = x - SPACING / 2; S.pickY = ((prev ?? 0) + y) / 2; S.nextBomb = made + 8 + (random() * 4 | 0);
+  }
+  made++;
+  Object.assign(p, { x, y, gap, toY: y, toGap: gap, passed: false }); p.g.visible = true; return y;
+}
+function grabBomb() {
+  S.pickOn = false; S.fall = 0; falling.x = S.pickX; falling.y = S.pickY;
+  tone('triangle', 520, 1040, .12, .25); tone('sine', 1700, 420, FALL + .05, .12, .04);
+}
+function explode() { // the blast flings him forward and shoves the pillars ahead further apart
+  S.fall = -1; S.blastT = 0; S.blastX = falling.x; S.boost = BOOST; if (!calm) S.shake = 1;
+  const reach = S.x + speed() * 2 * (BOOST + .8);
+  for (const p of poles) if (!p.passed && p.x < reach) {
+    p.toGap = p.gap + 1.5; if (p.x > S.x + 3.5) p.toY = lerp(p.y, .3, .75);
+    p.toY = max(p.toY, FLOOR + .5 + p.toGap / 2);
+  }
+  tone('sine', 110, 28, .9, .7); tone('sawtooth', 160, 30, .5, .3); tone('square', 70, 24, .7, .2, .03);
+}
+function show(mode) {
+  S.mode = mode;
+  $('title').hidden = mode !== 'title'; $('over').hidden = mode !== 'over'; $('paused').hidden = mode !== 'paused';
+  $('hud').hidden = mode === 'title' || mode === 'over';
+}
+function begin() {
+  Object.assign(S, { y: .4, vy: 0, tilt: 0, timer: 0, deadFor: 0, x: playX }); made = 0; $('timer').value = 0;
+  Object.assign(S, { boost: 0, rush: 0, fall: -1, blastT: -1, pickOn: false, nextBomb: 3, bag: [] });
+  let y = 0; poles.forEach((p, i) => y = place(p, playX + 7.5 + i * SPACING, y));
+  document.activeElement?.blur(); show('play'); hop();
+}
+function hop() {
+  S.vy = HOP; S.hit = 0; ring(); tone('sine', 190, 52, .22, .5); tone('triangle', 420, 120, .06, .2);
+}
+function die(why, files = false) {
+  S.files = files; S.scared = false;
+  show('dead'); S.deadFor = 0; if (files) $('hud').hidden = true; S.shake = calm ? 0 : 1; S.vy = min(S.vy, 4);
+  S.best = max(S.best, S.timer); store.set('files-best', S.best);
+  $('verdict').textContent = why; $('final').textContent = S.timer; $('best').textContent = S.best;
+  tone('sawtooth', 300, 40, .5, .25); tone('sine', 120, 35, .6, .6);
+}
+function touches(p) {
+  const c = cos(S.tilt), s = sin(S.tilt);
+  return HITS.some(([hx, hy, r]) => {
+    const x = S.x + hx * c - hy * s, y = S.y + hx * s + hy * c;
+    // shaft and wider cap of both pillars, as circle against rectangle
+    const body = POLE_R * p.w, cap = CAP_R * p.w, h = .4 * p.w, a = p.y - p.gap / 2, b = p.y + p.gap / 2;
+    return [[body, -20, a], [cap, a - h, a], [body, b, 20], [cap, b, b + h]]
+      .some(([w, y0, y1]) => Math.hypot(x - clamp(x, p.x - w, p.x + w), y - clamp(y, y0, y1)) < r);
+  });
+}
+function step(dt) {
+  if (S.fall >= 0 && (S.fall += dt) >= FALL) { if (S.mode === 'play') explode(); else S.fall = -1; }
+  if (S.blastT >= 0 && (S.blastT += dt) > 2) S.blastT = -1;
+  if (S.mode === 'play') {
+    S.boost = max(0, S.boost - dt); S.rush = clamp(S.rush + (S.boost > 0 ? 4 : -2) * dt, 0, 1); // up to exactly 2x and back
+    const v = speed() * dt; scroll(v);
+    if (S.pickOn) { S.pickX -= v; if (Math.hypot(S.pickX - S.x, S.pickY - S.y) < 1.15) grabBomb(); else if (S.pickX < -viewW / 2 - 2) S.pickOn = false; }
+    S.vy += G * dt; S.y += S.vy * dt;
+    if (S.y > TOP - .6) { S.y = TOP - .6; S.vy = min(S.vy, 0); }
+    S.tilt = lerp(S.tilt, clamp(S.vy * .045, -.5, .3), 1 - Math.exp(-9 * dt));
+    for (const p of poles) {
+      p.x -= v; const ease = 1 - Math.exp(-9 * dt); p.y = lerp(p.y, p.toY, ease); p.gap = lerp(p.gap, p.toGap, ease);
+      if (!p.passed && p.x + CAP_R * p.w < S.x - .54) { p.passed = true; $('timer').value = ++S.timer; tone('triangle', 660, 660, .12, .22); tone('triangle', 990, 990, .2, .22, .08); }
+      if (p.x < -viewW / 2 - 2) { const last = poles.reduce((a, b) => b.x > a.x ? b : a); place(p, last.x + SPACING, last.y); }
+      if (touches(p)) return p.kind === 'files' ? die('The files got released!', true) : die(p.kind === 'pride' ? 'Hit the pride flags!' : 'Hit the clinic sign!');
+    }
+    if (S.y < FLOOR + .9) { S.y = FLOOR + .9; die('Hit the floor!'); }
+  } else if (S.mode === 'dead') {
+    S.boost = S.rush = 0;
+    S.deadFor += dt; S.vy += G * dt; S.y = max(S.y + S.vy * dt, FLOOR + .6);
+    if (S.y > FLOOR + .6) S.tilt -= 5 * dt;
+    if (S.files && !calm && !S.scared && S.deadFor >= SCARE_AT) { S.scared = true; shriek(); }
+    if (S.deadFor > (S.files && !calm ? SCARE_END : .9)) { show('over'); $('again').focus({ preventScroll: true }); }
+  } else if (S.mode === 'title') scroll(.8 * dt);
+}
+function scroll(d) {
+  stripes.offset.x = (stripes.offset.x + d / 4) % 1;
+  if (S.blastT >= 0) S.blastX -= d * .45;
+  for (const s of scenery) { s.g.position.x -= d * s.k; if (s.g.position.x < -s.span / 2) s.g.position.x += s.span; }
+}
+
+/* ---------- Drawing ---------- */
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setPixelRatio(min(devicePixelRatio || 1, 2)); renderer.setSize(w, h, false);
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+  viewW = 10 * w / h; const nx = -min(viewW * .24, 4.2); 
+  if (S.mode !== 'title') { const d = nx - playX; S.x += d; poles.forEach(p => p.x += d); S.pickX += d; }
+  playX = nx;
+}
+addEventListener('resize', resize); resize();
+
+function pose(dt) {
+  S.t += dt; S.hit = min(1, S.hit + dt * 3.2);
+  const title = S.mode === 'title', gone = S.mode === 'dead' || S.mode === 'over';
+  if (title) { S.x = 0; S.y = calm ? 0 : sin(S.t * 2) * .05; S.tilt = 0; if (!drag && !calm) S.yaw = lerp(S.yaw, .35 + sin(S.t * .7) * .4, min(1, dt * 1.2)); }
+  else S.yaw = lerp(S.yaw, .62, min(1, dt * 7));
+  B.root.position.set(S.x, S.y, 0); B.root.rotation.set(0, 0, S.tilt); B.body.rotation.y = S.yaw;
+  // arms slap down on each hop, then float back up; the tie streams behind
+  const beat = title ? (calm ? 1 : (S.t * .8) % 1) : S.hit, up = THREE.MathUtils.smoothstep(beat, .12, .7);
+  B.arms.forEach((a, i) => { a.rotation.z = (i ? -1 : 1) * (gone ? 1 : lerp(-.75, .4, up)); });
+  const sq = 1 + .07 * Math.exp(-beat * 9); B.body.scale.set(2 - sq, sq, 2 - sq);
+  B.legs.forEach((l, i) => l.rotation.x = title ? 0 : gone ? (i ? -.9 : .7) : .25 + sin(S.t * 13 + i * PI) * .5);
+  B.tie.rotation.x = -(title ? .05 : .12 + clamp(-S.vy, 0, 9) * .07 + sin(S.t * 17) * .05);
+  B.hair.rotation.x = -.05 * (1 - up); B.head.rotation.z = title && !calm ? sin(S.t * 1.3) * .05 : 0;
+  B.mouth.scale.y = gone ? 2 : 1 + .8 * (1 - up);
+  const blink = S.t % 3.4 < .13;
+  B.eyes.forEach((e, i) => { e.lid.rotation.x = blink ? 1.1 : gone ? -.9 : -.28; e.look.rotation.set(gone ? .5 - i : -.05, gone ? .5 - i : .05, 0); });
+  for (const p of poles) { p.g.position.x = p.x; p.lo.position.y = p.y - p.gap / 2; p.hi.position.y = p.y + p.gap / 2; p.g.visible = !title && abs(p.x) < viewW / 2 + 3; }
+  pickup.g.visible = S.pickOn && !title;
+  if (pickup.g.visible) { pickup.g.position.set(S.pickX, S.pickY + (calm ? 0 : sin(S.t * 3.2) * .12), 0); pickup.shape.rotation.set(0, S.t * 1.6, .35); halo.scale.setScalar(1 + (calm ? 0 : sin(S.t * 6) * .07)); }
+  falling.g.visible = S.fall >= 0;
+  if (S.fall >= 0) { // tumbles nose down, away from the camera and onto the floor behind the pillars
+    const f = min(1, S.fall / FALL); falling.g.position.set(falling.x, lerp(falling.y, FLOOR, f * f), lerp(0, BLAST_Z, f)); falling.shape.rotation.set(0, S.t * 9, .9 * (1 - f)); falling.g.scale.setScalar(1 + f * .5);
+  }
+  const bt = S.blastT; blast.visible = bt >= 0 && !title; blastGlow.intensity = blast.visible ? 160 * Math.exp(-bt * 3.5) : 0;
+  if (blast.visible) {
+    blast.position.set(S.blastX, FLOOR, BLAST_Z); blastGlow.position.set(S.blastX, FLOOR + 3, BLAST_Z + 3);
+    const e = 1 - Math.exp(-bt * 5), fade = clamp((2 - bt) / .7, 0, 1), heat = min(2.99, bt * 2.2);
+    for (const m of puffs) {
+      const u = m.userData, r = u.r * e * (u.cap ? 1 + bt * .25 : 1); m.position.set(cos(u.a) * r, u.y * e + (u.cap ? bt * .5 : 0), sin(u.a) * r * .7);
+      m.scale.setScalar(max(.001, u.s * e * fade)); m.rotation.y = bt + u.a;
+      const k = min(2.99, heat * (u.cap ? 1 : .8) + (u.a % 1) * .35); m.material.color.copy(HOT[k | 0]).lerp(HOT[(k | 0) + 1], k % 1);
+      if (u.base) m.material.color.set(0xffe3b8); // pale dust rolling out along the floor
+      m.material.emissive.copy(m.material.color); m.material.emissiveIntensity = .9 * Math.exp(-bt * 1.8);
+    }
+    shock.scale.setScalar(.3 + bt * 9); shock.position.y = .15; shock.material.opacity = max(0, 1 - bt * 1.3);
+  }
+  streaks.visible = S.rush > .02 && !calm && !title; streaks.material.opacity = S.rush * .6;
+  if (streaks.visible) { for (let i = 0; i < 26; i++) { const w = viewW + 6; dummy.position.set(w / 2 - (S.t * (17 + i % 5 * 4) + i * 7.3) % w, (i * 2.63) % 8.6 - 3.8, -1.5 - i % 4); dummy.rotation.set(0, 0, 0); dummy.scale.set(1.2 + i % 3 * .8, 1, 1); dummy.updateMatrix(); streaks.setMatrixAt(i, dummy.matrix); } dummy.scale.setScalar(1); streaks.instanceMatrix.needsUpdate = true; }
+  $('boost').hidden = !(S.mode === 'play' && S.boost > 0); $('left').style.width = S.boost / BOOST * 100 + '%';
+  for (const r of rings) if (r.visible) { const t = r.userData.t += dt * 2.4; r.scale.set(.3 + t * .7, .12 + t * .2, .3); r.material.opacity = 1 - t; r.visible = t < 1; }
+  const rise = gone && S.files ? clamp((calm ? S.deadFor + S.overFor - .35 : S.overFor) * 2.2, 0, 1) : 0;
+  S.overFor = S.mode === 'over' ? S.overFor + dt : 0;
+  const night = S.mode === 'dead' && S.files && !calm, lunge = night && S.deadFor >= SCARE_AT;
+  dark.material.opacity = lerp(dark.material.opacity, night ? .96 : 0, 1 - Math.exp(-(night ? 12 : 6) * dt)); dark.visible = dark.material.opacity > .01;
+  guest.root.visible = rise > 0 || lunge; guest.file.visible = !lunge; glare.intensity = lunge ? 11 : 0;
+  key.intensity = lunge ? .25 : 2.6; sky.intensity = lunge ? .08 : 1.1; scene.environmentIntensity = lunge ? .1 : .65;
+  guest.mouth.scale.set(...(lunge ? [1.7, 3.6, 1.4] : [1.25, .45, 1]));
+  guest.eyes.forEach(v => { v.look.scale.set(lunge ? .6 : 1, lunge ? .6 : 1, 1); lunge ? v.root.scale.set(1.4, 1.5, .9) : v.root.scale.set(1.2, .86, .8); });
+  guest.arms.forEach((a, i) => a.rotation.set(0, (i ? 1 : -1) * (lunge ? .7 : 1), lunge ? (i ? -1 : 1) * 1.05 : 0));
+  if (lunge) { // from the far dark to filling the screen in a fifth of a second, then a violent shake
+    const t = S.deadFor - SCARE_AT, e = 1 - (1 - min(1, t / .2)) ** 3, near = max(4.3, 3.1 / camera.aspect), q = .07 * (1 - t * .5);
+    guest.root.position.set(sin(S.t * 97) * q, -.62 + cos(S.t * 83) * q, lerp(6, 18.7 - near, e));
+    guest.body.rotation.y = sin(S.t * 41) * .07; guest.head.rotation.z = sin(S.t * 67) * .1;
+    guest.eyes.forEach(v => { v.lid.rotation.x = -1.2; v.look.rotation.set(0, 0, 0); });
+    glare.position.set(0, -1.6, guest.root.position.z + 2);
+  }
+  if (rise) { // ease out with a little overshoot
+    const e = calm ? 1 : 1 + 2.7 * (rise - 1) ** 3 + 1.7 * (rise - 1) ** 2;
+    guest.root.position.set(0, lerp(-7, 1.4, e), 4); guest.body.rotation.y = calm ? 0 : sin(S.t * 1.6) * .16;
+    guest.head.rotation.z = calm ? 0 : sin(S.t * 2.3) * .06;
+    guest.eyes.forEach(v => { v.lid.rotation.x = blink ? 1.1 : -.28; v.look.rotation.set(.05, 0, 0); });
+  }
+  S.zoom = lerp(S.zoom, title ? 1 : 0, calm || S.zoom === 0 && title ? 1 : 1 - Math.exp(-5 * dt));
+  S.shake = max(0, S.shake - dt * 2.6); const k = S.shake * S.shake * .25;
+  const near = camera.aspect < .8 ? 8.4 : 7.5;
+  camera.position.set(sin(S.t * 71) * k, lerp(.25, .1, S.zoom) + cos(S.t * 83) * k, lerp(18.7, near, S.zoom));
+  camera.lookAt(camera.position.x, lerp(.25, camera.aspect < .8 ? -.42 : -.17, S.zoom), 0);
+}
+let acc = 0, before = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = min(.1, max(0, (now - before) / 1000)); before = now;
+  if (S.mode !== 'paused') { for (acc += dt; acc >= 1 / 120; acc -= 1 / 120) step(1 / 120); pose(dt); }
+  renderer.render(scene, camera);
+}
+
+/* ---------- Controls ---------- */
+let drag = null;
+function press() {
+  if (S.mode === 'play') hop();
+  else if (S.mode === 'paused') { show('play'); hop(); }
+}
+$('c').addEventListener('pointerdown', e => {
+  e.preventDefault();
+  if (S.mode === 'title') { drag = e.clientX; $('c').setPointerCapture(e.pointerId); } else press();
+});
+$('c').addEventListener('pointermove', e => { if (drag !== null && S.mode === 'title') { S.yaw += (e.clientX - drag) * .012; drag = e.clientX; } });
+for (const n of ['pointerup', 'pointercancel']) $('c').addEventListener(n, () => drag = null);
+addEventListener('keydown', e => {
+  if (e.target.closest?.('button') && (e.code === 'Space' || e.code === 'Enter')) return; // let the focused button work
+  if (['Space', 'ArrowUp', 'KeyW'].includes(e.code)) {
+    e.preventDefault(); if (e.repeat) return;
+    if (S.mode === 'title' || S.mode === 'over') begin(); else press();
+  } else if (e.code === 'KeyP' || e.code === 'Escape') { if (S.mode === 'play') show('paused'); else if (S.mode === 'paused') press(); }
+});
+document.addEventListener('visibilitychange', () => { if (document.hidden && S.mode === 'play') show('paused'); });
+$('start').onclick = $('again').onclick = begin;
+$('mute').onclick = e => { muted = !muted; e.currentTarget.textContent = muted ? 'Sound off' : 'Sound on'; e.currentTarget.setAttribute('aria-pressed', muted); e.currentTarget.blur(); };
+
+renderer.compile(scene, camera); // get hidden parts ready so that nothing stutters mid-run
+window.game = { S, poles, B, guest, step, hop, dress, speed, viewW: () => viewW }; // handy for testing in the console
+window.game.ready = performance.now();
+$('start').disabled = false; $('start').textContent = 'Start hopping';
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Trump vs. the Files</title>
-<meta name="claude:search" content="A 3D one-button arcade game and cartoon parody. Tap, click or press Space to make a caricature of Donald Trump, in a blue suit and very long red tie, hop through gaps between tall stacks of file folders above and below. Touching a stack ends the run, and the timer counts up one for each gap. Sunset look in plum, coral and manila.">
+<meta name="claude:search" content="A 3D one-button arcade game and cartoon parody. Tap, click or press Space to make a caricature of Donald Trump, in a blue suit and very long red tie, hop through gaps between tall stacks of file folders above and below. Touching a stack releases the files, brings up a cartoon Jeffrey Epstein holding a folder and ends the run, and the timer counts up one for each gap. Sunset look in plum, coral and manila.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Nunito:wght@700;800&display=swap">
 <style>
@@ -27,9 +27,9 @@ button:focus-visible{outline:4px solid #fff3dc;outline-offset:3px}
 #hud{position:fixed;top:clamp(10px,3vh,26px);left:0;right:0;text-align:center;pointer-events:none;line-height:1}
 #hud output{display:block;font-size:clamp(56px,11vh,92px);text-shadow:0 5px 0 #24102f}
 #mute{position:fixed;right:12px;top:12px;font:800 15px Nunito,sans-serif;padding:8px 14px;background:#2c133b;color:#fff3dc;box-shadow:none}
-#over{justify-content:center}
-.card{background:#2c133bf0;border-radius:26px;padding:26px 34px 32px;display:grid;gap:16px;justify-items:center;width:min(340px,100%)}
-.card h2{margin:0;font-size:34px;line-height:1.05}
+#over{justify-content:flex-end}
+.card{background:#2c133b;border-radius:26px;padding:20px 28px 26px;display:grid;gap:12px;justify-items:center;width:min(340px,100%)}
+.card h2{margin:0;font-size:30px;line-height:1.05}
 dl{margin:0;display:grid;grid-template-columns:1fr 1fr;gap:4px 34px}
 dt{grid-row:1}dd{margin:0;font:400 48px/1 "Bowlby One",Impact,sans-serif;color:#ffc53d}
 @media(max-width:620px){#title{padding-top:68px}}
@@ -43,13 +43,13 @@ small{font-size:14px;text-shadow:0 1px 3px #24102f}
   <h1>Trump vs. the Files</h1>
   <div class="low">
     <p id="hint">Tap, click or press Space to hop. Don’t touch the files. Drag to spin him.</p>
-    <small>Cartoon parody. Not affiliated with or endorsed by Donald Trump.</small>
+    <small>Cartoon parody. Not affiliated with or endorsed by anyone shown.</small>
     <button id="start" disabled>Loading</button>
   </div>
 </section>
 <section class="screen" id="over" hidden>
   <div class="card" role="status">
-    <h2 id="verdict">Hit the files!</h2>
+    <h2 id="verdict">The files got released!</h2>
     <dl><dt>Timer</dt><dd id="final">0</dd><dt>Best</dt><dd id="best">0</dd></dl>
     <button id="again">Play again</button>
   </div>
@@ -74,21 +74,21 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 /* ---------- Character: a cartoon caricature built from code, front faces +z ---------- */
-function buildHero() {
+function buildHero(guest = false) { // guest: the grey-haired visitor who appears with the files
   const phys = (color, o = {}) => new THREE.MeshPhysicalMaterial({ color, roughness: .5, ...o });
   const M = {
     face: phys(0xffffff, { vertexColors: true, roughness: .48 }),
-    skin: phys(0xf0a069), pale: phys(0xf7c197), fold: phys(0xc9743f),
-    hair: phys(0xffd25e, { roughness: .38, sheen: .6, sheenColor: new THREE.Color(0xfff0b0), side: THREE.DoubleSide }),
-    brow: phys(0xe2a93f),
-    suit: phys(0x21418f, { roughness: .7, sheen: .5, sheenColor: new THREE.Color(0x7f9fe8), side: THREE.DoubleSide }),
-    lapel: phys(0x17306f, { roughness: .55, side: THREE.DoubleSide }),
+    skin: phys(guest ? 0xe0a688 : 0xf0a069), pale: phys(guest ? 0xd99f82 : 0xf7c197), fold: phys(0xc9743f),
+    hair: phys(guest ? 0xb9b6b4 : 0xffd25e, { roughness: .38, sheen: .6, sheenColor: new THREE.Color(guest ? 0xffffff : 0xfff0b0), side: THREE.DoubleSide }),
+    brow: phys(guest ? 0x6b625e : 0xe2a93f),
+    suit: phys(guest ? 0x6c86a3 : 0x21418f, { roughness: .7, sheen: .5, sheenColor: new THREE.Color(0x7f9fe8), side: THREE.DoubleSide }),
+    lapel: phys(guest ? 0x4d6580 : 0x17306f, { roughness: .55, side: THREE.DoubleSide }),
     shirt: phys(0xffffff, { roughness: .7, side: THREE.DoubleSide }),
     tie: phys(0xe0162b, { roughness: .3, clearcoat: .5, side: THREE.DoubleSide }),
     white: phys(0xffffff, { roughness: .12, clearcoat: 1 }),
-    iris: phys(0x3f8fd8, { roughness: .2, clearcoat: 1 }),
+    iris: phys(guest ? 0x7a5a35 : 0x3f8fd8, { roughness: .2, clearcoat: 1 }),
     black: phys(0x17101c, { roughness: .18, clearcoat: 1 }),
-    mouth: phys(0x5a1526), lip: phys(0xe07f6c, { roughness: .35 }), gold: phys(0xffb52e, { metalness: .85, roughness: .24 }),
+    mouth: phys(0x5a1526), lip: phys(0xe07f6c, { roughness: .35 }), folder: phys(0xf2c879, { roughness: .8 }), gold: phys(0xffb52e, { metalness: .85, roughness: .24 }),
   };
   const add = (parent, geo, mat, p = [0, 0, 0], s = 1, r = [0, 0, 0]) => {
     const m = new THREE.Mesh(geo, mat);
@@ -102,9 +102,26 @@ function buildHero() {
     for (let i = 0; i < p.count; i++) p.setXYZ(i, ...fn(uv.getX(i), uv.getY(i)));
     g.computeVertexNormals(); return g;
   };
-  const caster = new THREE.Raycaster();
-  const frontOf = mesh => (x, y, miss = 0) => { // depth of a surface seen from the front
-    caster.set(V(x, y, 5), V(0, 0, -1)); const h = caster.intersectObject(mesh, false)[0]; return h ? h.point.z : miss;
+  const frontOf = mesh => { // depth of a surface seen from the front, with its triangles sorted into a grid of cells
+    const p = mesh.geometry.attributes.position, id = mesh.geometry.index.array, K = 60, cells = new Map(), at = v => Math.floor(v * K);
+    for (let t = 0; t < id.length; t += 3) {
+      const [a, b, c] = [id[t], id[t + 1], id[t + 2]], xs = [p.getX(a), p.getX(b), p.getX(c)], ys = [p.getY(a), p.getY(b), p.getY(c)];
+      if (max(p.getZ(a), p.getZ(b), p.getZ(c)) < 0) continue;
+      for (let i = at(min(...xs)); i <= at(max(...xs)); i++) for (let j = at(min(...ys)); j <= at(max(...ys)); j++) {
+        const k = i * 1000 + j; cells.has(k) ? cells.get(k).push(t) : cells.set(k, [t]);
+      }
+    }
+    return (x, y, miss = 0) => {
+      let best = -Infinity;
+      for (const t of cells.get(at(x) * 1000 + at(y)) || []) {
+        const a = id[t], b = id[t + 1], c = id[t + 2], x0 = p.getX(c), y0 = p.getY(c);
+        const ax = p.getX(a) - x0, ay = p.getY(a) - y0, bx = p.getX(b) - x0, by = p.getY(b) - y0, d = ax * by - bx * ay;
+        if (abs(d) < 1e-12) continue;
+        const u = ((x - x0) * by - bx * (y - y0)) / d, v = (ax * (y - y0) - (x - x0) * ay) / d;
+        if (u >= -1e-6 && v >= -1e-6 && u + v <= 1 + 1e-6) best = max(best, u * p.getZ(a) + v * p.getZ(b) + (1 - u - v) * p.getZ(c));
+      }
+      return best > -Infinity ? best : miss;
+    };
   };
   const bump = (d, w) => Math.exp(-(d * d) / (w * w));
 
@@ -126,7 +143,7 @@ function buildHero() {
   }
   for (const y of [-.72, -.81]) add(body, bead, M.gold, [.07, y, chest(.07, y) + .005], [.022, .022, .012]);
   // The very long tie hangs from its knot so that it can flap
-  const tie = new THREE.Group(); tie.position.set(0, -.2, 0); body.add(tie);
+  const tie = new THREE.Group(); tie.position.set(0, -.2, 0); if (!guest) body.add(tie);
   add(tie, grid(24, 120, (u, v) => {
     const w = v < .88 ? .035 + .055 * v / .88 : .09 * (1 - v) / .12, y = -.02 - v * .84, x = (u * 2 - 1) * w;
     return [x, y, max(chest(x, max(y - .2, -.85)), .3) + .05 + .018 * cos(u * PI - PI / 2)];
@@ -135,10 +152,10 @@ function buildHero() {
 
   // Head: one sculpted sphere with brow, jowls, chin and smile lines
   const hg = new THREE.SphereGeometry(1, 224, 168, -PI / 2), hp = hg.attributes.position, col = new Float32Array(hp.count * 3);
-  const tan = new THREE.Color(0xf09a5c), light = new THREE.Color(0xf9cda6), blush = new THREE.Color(0xe8784f), C = new THREE.Color();
+  const tan = new THREE.Color(guest ? 0xdfa385 : 0xf09a5c), light = new THREE.Color(guest ? 0xe8b79c : 0xf9cda6), blush = new THREE.Color(0xe8784f), C = new THREE.Color();
   for (let i = 0; i < hp.count; i++) {
     const x = hp.getX(i), y = hp.getY(i), z = hp.getZ(i), f = max(0, z), ax = abs(x);
-    const jowl = 1 + .13 * bump(y + .55, .32) - .05 * bump(y - .9, .4);
+    const jowl = 1 + (guest ? .03 : .13) * bump(y + .55, .32) - .05 * bump(y - .9, .4);
     let k = 1 + .05 * f * bump(y - .24, .1) * bump(ax - .3, .32);                // brow
     k += .05 * f * bump(y + .78, .16) * bump(x, .28);                            // chin
     k += .05 * f * bump(y + .16, .2) * bump(ax - .55, .22);                      // cheeks
@@ -148,7 +165,7 @@ function buildHero() {
     C.toArray(col, i * 3);
   }
   hg.setAttribute('color', new THREE.BufferAttribute(col, 3)); hg.computeVertexNormals();
-  const head = new THREE.Group(); head.position.set(0, .34, .03);
+  const head = new THREE.Group(); head.position.set(0, guest ? .38 : .34, .03); if (guest) head.scale.set(.86, 1.06, .95);
   const skull = new THREE.Mesh(hg, M.face); skull.castShadow = true; skull.updateMatrixWorld();
   const face = frontOf(skull); head.add(skull); body.add(head);
 
@@ -184,7 +201,7 @@ function buildHero() {
 
   // Golden swoop: a base shape covered in combed locks, arcing ear to ear
   const hairAt = (a, b, lift = 0) => { // a: one ear to the other, b: forehead to nape
-    const th = PI * (.06 + .88 * a), ph = .7 + 2.95 * b, q = bump(b - .06, .16);
+    const th = PI * (.06 + .88 * a), ph = (guest ? 1 : .7) + (guest ? 2.6 : 2.95) * b, q = bump(b - .06, .16) * (guest ? .45 : 1);
     const r = 1 + lift + q * (.1 + .09 * sin(th + .5));
     return [.5 * cos(th) * (1 + .04 * q), .07 + sin(th) * sin(ph) * .5 * r + .03 * q * cos(th), sin(th) * cos(ph) * .535 * r - .02];
   };
@@ -219,6 +236,14 @@ function buildHero() {
     add(leg, ball, M.black, [0, -.35, .08], [.112, .025, .19]);
     legs.push(leg);
   }
+  if (guest) { // both hands hold up a folder
+    arms.forEach((a, i) => { a.rotation.y = i ? 1 : -1; });
+    const file = new THREE.Group(); file.position.set(0, -.46, .5); file.rotation.x = -.12; body.add(file);
+    add(file, new THREE.BoxGeometry(1, .5, .03), M.folder); add(file, new THREE.BoxGeometry(.94, .5, .02), M.shirt, [0, .03, -.025]);
+    add(file, new THREE.BoxGeometry(1, .5, .03), M.folder, [0, .02, -.05]); add(file, new THREE.BoxGeometry(.3, .09, .03), M.folder, [-.3, .3, -.05]);
+    add(file, new THREE.PlaneGeometry(.86, .24), new THREE.MeshStandardMaterial({ map: words('EPSTEIN FILES', 768, 214, '#fff8e6', '#b3142a', .5), roughness: .8 }), [0, 0, .018]);
+    mouth.scale.set(1.25, .45, 1);
+  }
   let tris = 0;
   root.traverse(o => { if (o.isMesh) tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; });
   return { root, body, head, eyes, mouth, hair, tie, arms, legs, tris };
@@ -235,6 +260,10 @@ const paint = (w, h, fn) => {
   const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'));
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 };
+const words = (text, w, h, bg, ink, size = .62) => paint(w, h, g => {
+  g.fillStyle = bg; g.fillRect(0, 0, w, h); g.strokeStyle = ink; g.lineWidth = 8; g.strokeRect(10, 10, w - 20, h - 20);
+  g.fillStyle = ink; g.font = `900 ${h * size}px Impact, "Arial Black", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, w / 2, h * .54, w - 60);
+});
 scene.background = paint(4, 512, g => {
   const k = g.createLinearGradient(0, 0, 0, 512);
   [[0, '#3a1a4d'], [.3, '#8c2f63'], [.58, '#f0694f'], [.8, '#ffb066']].forEach(s => k.addColorStop(...s));
@@ -288,10 +317,6 @@ for (let i = 0; i < 7; i++) {
 
 /* ---------- Poles: stacks of file folders, each finished with a records box ---------- */
 const POLE_R = .55, CAP_R = .72, SPACING = 6.2, COUNT = 7;
-const words = (text, w, h, bg, ink) => paint(w, h, g => {
-  g.fillStyle = bg; g.fillRect(0, 0, w, h); g.strokeStyle = ink; g.lineWidth = 8; g.strokeRect(10, 10, w - 20, h - 20);
-  g.fillStyle = ink; g.font = `900 ${h * .62}px Impact, "Arial Black", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, w / 2, h * .54);
-});
 const label = new THREE.MeshStandardMaterial({ map: words('FILES', 384, 128, '#fff8e6', '#b3142a'), roughness: .8 });
 const folderGeo = new THREE.BoxGeometry(.96, .035, .96), paperGeo = new THREE.BoxGeometry(.9, .11, .9), tabGeo = new THREE.BoxGeometry(.26, .05, .03);
 const boxGeo = new THREE.BoxGeometry(CAP_R * 2, .4, 1.3), lidGeo = new THREE.BoxGeometry(CAP_R * 2, .13, 1.34), labelGeo = new THREE.PlaneGeometry(.66, .22);
@@ -324,6 +349,8 @@ const poles = Array.from({ length: COUNT }, () => {
 /* ---------- Hero ---------- */
 const B = buildHero(), SCALE = .72;
 B.root.scale.setScalar(SCALE); scene.add(B.root);
+// The visitor springs up behind the results card when the files are hit
+const guest = buildHero(true); guest.root.scale.setScalar(2.2); guest.root.visible = false; scene.add(guest.root);
 // Contact circles [x, y, radius] in world units, turned with his tilt
 const HITS = [[0, -.2, .46], [0, .29, .41], [0, -.62, .27]];
 
@@ -350,7 +377,7 @@ function tone(type, f0, f1, dur, vol, at = 0) {
 
 /* ---------- Rules ---------- */
 const G = -25, HOP = 8.4, TOP = 4.9;
-const S = { mode: 'title', x: 0, y: 0, vy: 0, tilt: 0, timer: 0, best: +store.get('files-best') || 0, hit: 1, shake: 0, zoom: 0, yaw: .35, t: 0, deadFor: 0, last: 0 };
+const S = { mode: 'title', x: 0, y: 0, vy: 0, tilt: 0, timer: 0, best: +store.get('files-best') || 0, hit: 1, shake: 0, zoom: 0, yaw: .35, t: 0, deadFor: 0, overFor: 0, files: false };
 let viewW = 10, playX = -2;
 const speed = () => 3.9 + min(S.timer, 40) * .045;
 const gapFor = n => 3.75 - min(n, 30) * .014;
@@ -374,7 +401,8 @@ function begin() {
 function hop() {
   S.vy = HOP; S.hit = 0; ring(); tone('sine', 190, 52, .22, .5); tone('triangle', 420, 120, .06, .2);
 }
-function die(why) {
+function die(why, files = false) {
+  S.files = files;
   show('dead'); S.deadFor = 0; S.shake = calm ? 0 : 1; S.vy = min(S.vy, 4);
   S.best = max(S.best, S.timer); store.set('files-best', S.best);
   $('verdict').textContent = why; $('final').textContent = S.timer; $('best').textContent = S.best;
@@ -400,7 +428,7 @@ function step(dt) {
       p.x -= v;
       if (!p.passed && p.x + CAP_R < S.x - .54) { p.passed = true; $('timer').value = ++S.timer; tone('triangle', 660, 660, .12, .22); tone('triangle', 990, 990, .2, .22, .08); }
       if (p.x < -viewW / 2 - 2) { const last = poles.reduce((a, b) => b.x > a.x ? b : a); place(p, last.x + SPACING, last.y); }
-      if (touches(p)) return die('Hit the files!');
+      if (touches(p)) return die('The files got released!', true);
     }
     if (S.y < FLOOR + .9) { S.y = FLOOR + .9; die('Hit the floor!'); }
   } else if (S.mode === 'dead') {
@@ -443,6 +471,15 @@ function pose(dt) {
   B.eyes.forEach((e, i) => { e.lid.rotation.x = blink ? 1.1 : gone ? -.9 : -.28; e.look.rotation.set(gone ? .5 - i : -.05, gone ? .5 - i : .05, 0); });
   for (const p of poles) { p.g.position.x = p.x; p.g.visible = !title && abs(p.x) < viewW; }
   for (const r of rings) if (r.visible) { const t = r.userData.t += dt * 2.4; r.scale.set(.3 + t * .7, .12 + t * .2, .3); r.material.opacity = 1 - t; r.visible = t < 1; }
+  const rise = gone && S.files ? clamp((S.deadFor + S.overFor - .35) * 2.2, 0, 1) : 0;
+  S.overFor = S.mode === 'over' ? S.overFor + dt : 0;
+  guest.root.visible = rise > 0;
+  if (rise) { // ease out with a little overshoot
+    const e = calm ? 1 : 1 + 2.7 * (rise - 1) ** 3 + 1.7 * (rise - 1) ** 2;
+    guest.root.position.set(0, lerp(-7, 1.4, e), 4); guest.body.rotation.y = calm ? 0 : sin(S.t * 1.6) * .16;
+    guest.head.rotation.z = calm ? 0 : sin(S.t * 2.3) * .06;
+    guest.eyes.forEach(v => { v.lid.rotation.x = blink ? 1.1 : -.28; v.look.rotation.set(.05, 0, 0); });
+  }
   S.zoom = lerp(S.zoom, title ? 1 : 0, calm || S.zoom === 0 && title ? 1 : 1 - Math.exp(-5 * dt));
   S.shake = max(0, S.shake - dt * 2.6); const k = S.shake * S.shake * .25;
   const near = camera.aspect < .8 ? 8.4 : 7.5;
@@ -480,7 +517,8 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && S.m
 $('start').onclick = $('again').onclick = begin;
 $('mute').onclick = e => { muted = !muted; e.currentTarget.textContent = muted ? 'Sound off' : 'Sound on'; e.currentTarget.setAttribute('aria-pressed', muted); e.currentTarget.blur(); };
 
-window.game = { S, poles, B, step, hop }; // handy for testing in the console
+window.game = { S, poles, B, guest, step, hop }; // handy for testing in the console
+window.game.ready = performance.now();
 $('start').disabled = false; $('start').textContent = 'Start hopping';
 requestAnimationFrame(frame);
 </script>
